@@ -25,7 +25,7 @@
     <div class="pasos-wizard mb-4">
       <div class="paso-wizard" id="indicador1"><span class="circulo-paso">1</span> Elegir escenario</div>
       <div class="linea-paso"></div>
-      <div class="paso-wizard" id="indicador2"><span class="circulo-paso">2</span> Explorar resultados</div>
+      <div class="paso-wizard" id="indicador2"><span class="circulo-paso">2</span> <span id="textoPaso2">Explorar resultados</span></div>
     </div>
 
     <!-- ===================== PASO 1: Escenario ===================== -->
@@ -60,6 +60,16 @@
       <div class="text-end">
         <button id="btnContinuar" class="btn btn-primary btn-lg">Continuar →</button>
       </div>
+
+      <!-- opción aparte: no depende del escenario -->
+      <div class="separador-o my-4"><span>o también</span></div>
+      <div class="caso-card d-flex flex-wrap justify-content-between align-items-center gap-3" id="tarjetaCaso">
+        <div>
+          <h5 class="mb-1">Prueba tu propio caso</h5>
+          <p class="small mb-0">Escribe daño, tráfico y distancia de una calle y mira qué prioridad le da el modelo.</p>
+        </div>
+        <button class="btn btn-success btn-lg">Probar un caso →</button>
+      </div>
     </div>
 
     <!-- ===================== PASO 2: Explorar ===================== -->
@@ -81,7 +91,6 @@
       <li class="nav-item"><a class="nav-link active" href="#" data-pestana="mapa">Mapa y prioridades</a></li>
       <li class="nav-item"><a class="nav-link" href="#" data-pestana="calculo">¿Cómo se calcula?</a></li>
       <li class="nav-item"><a class="nav-link" href="#" data-pestana="dijkstra">Dijkstra paso a paso</a></li>
-      <li class="nav-item"><a class="nav-link" href="#" data-pestana="caso">Prueba tu caso</a></li>
       <li class="nav-item"><a class="nav-link" href="#" data-pestana="graficas">Gráficas</a></li>
     </ul>
 
@@ -176,38 +185,6 @@
         </div>
       </div>
 
-      <!-- ---------- Prueba tu caso ---------- -->
-      <div class="pestana" id="pestana-caso">
-        <div class="row g-4">
-          <div class="col-lg-5">
-            <p class="mb-2">Escribe los datos de una calle (real o inventada) y mira qué prioridad le da el modelo.</p>
-            <p class="small mb-1"><b>Ejemplos rápidos:</b></p>
-            <div class="d-flex flex-wrap gap-2 mb-3" id="ejemplos"></div>
-
-            <label class="form-label">Severidad del daño (0 = nada, 10 = muy grave): <b id="txtS"></b></label>
-            <input type="range" class="form-range" id="casoS" min="0" max="10" step="0.5" value="7">
-
-            <label class="form-label">Tráfico (vehículos por hora): <b id="txtF"></b></label>
-            <input type="range" class="form-range" id="casoF" min="0" max="1000" step="10" value="600">
-
-            <label class="form-label">Distancia al servicio más cercano: <b id="txtD"></b></label>
-            <input type="range" class="form-range" id="casoD" min="0" max="8" step="1" value="1">
-
-            <button id="btnAgregar" class="btn btn-success w-100 mt-2">Guardar este caso en la tabla</button>
-          </div>
-
-          <div class="col-lg-7">
-            <div id="resultadoCaso" class="ficha mb-3"></div>
-            <div class="grafica"><canvas id="graficaCaso" width="600" height="250"></canvas></div>
-          </div>
-        </div>
-
-        <h6 class="mt-4">Mis casos</h6>
-        <div class="table-responsive">
-          <table class="table table-bordered table-sm small" id="tablaCasos"></table>
-        </div>
-      </div>
-
       <!-- ---------- Gráficas ---------- -->
       <div class="pestana" id="pestana-graficas">
         <div class="row g-4">
@@ -238,6 +215,46 @@
 
     </div>
     </div> <!-- fin vistaExplorar -->
+
+    <!-- ===================== PRUEBA TU CASO ===================== -->
+    <div id="vistaCaso" style="display: none;">
+
+      <div class="barra-escenario bg-success d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Prueba tu propio caso</h4>
+        <button id="btnVolverCaso" class="btn btn-light">← Volver al inicio</button>
+      </div>
+
+      <div class="contenido-pestana border-top">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <p class="mb-2">Escribe los datos de una calle (real o inventada) y mira qué prioridad le da el modelo.</p>
+            <p class="small mb-1"><b>Ejemplos rápidos:</b></p>
+            <div class="d-flex flex-wrap gap-2 mb-3" id="ejemplos"></div>
+
+            <label class="form-label">Severidad del daño (0 = nada, 10 = muy grave): <b id="txtS"></b></label>
+            <input type="range" class="form-range" id="casoS" min="0" max="10" step="0.5" value="7">
+
+            <label class="form-label">Tráfico (vehículos por hora): <b id="txtF"></b></label>
+            <input type="range" class="form-range" id="casoF" min="0" max="1000" step="10" value="600">
+
+            <label class="form-label">Distancia al servicio más cercano: <b id="txtD"></b></label>
+            <input type="range" class="form-range" id="casoD" min="0" max="8" step="1" value="1">
+
+            <button id="btnAgregar" class="btn btn-success w-100 mt-2">Guardar este caso en la tabla</button>
+          </div>
+
+          <div class="col-lg-7">
+            <div id="resultadoCaso" class="ficha mb-3"></div>
+            <div class="grafica"><canvas id="graficaCaso" width="600" height="250"></canvas></div>
+          </div>
+        </div>
+
+        <h6 class="mt-4">Mis casos</h6>
+        <div class="table-responsive">
+          <table class="table table-bordered table-sm small" id="tablaCasos"></table>
+        </div>
+      </div>
+    </div> <!-- fin vistaCaso -->
   </div>
 
   <!-- Codigo del proyecto (el orden importa) -->

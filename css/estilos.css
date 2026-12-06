@@ -231,3 +231,32 @@ body {
   vertical-align: middle;
   margin-right: 3px;
 }
+
+/* ---------- Opción "Prueba tu propio caso" (paso 1) ---------- */
+.separador-o {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #888;
+}
+
+.separador-o::before,
+.separador-o::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: #ccc;
+}
+
+.caso-card {
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  padding: 16px 20px;
+  cursor: pointer;
+  background-color: white;
+}
+
+.caso-card:hover {
+  border-color: #198754;
+  background-color: #f3fbf6;
+}

@@ -105,10 +105,24 @@ function irAExplorar() {
   window.scrollTo(0, 0);
 }
 
-// Regresar al paso 1
+// Ir a "Prueba tu propio caso" (no depende del escenario)
+function irACaso() {
+  document.getElementById("vistaEscenario").style.display = "none";
+  document.getElementById("vistaExplorar").style.display = "none";
+  document.getElementById("vistaCaso").style.display = "block";
+  document.getElementById("indicador1").classList.remove("actual");
+  document.getElementById("indicador2").classList.add("actual");
+  document.getElementById("textoPaso2").textContent = "Probar un caso";
+  pintarCaso(); // se dibuja ya visible, así la gráfica toma su tamaño
+  window.scrollTo(0, 0);
+}
+
+// Regresar al paso 1 (desde explorar o desde prueba tu caso)
 function volverAEscenarios() {
   document.getElementById("vistaExplorar").style.display = "none";
+  document.getElementById("vistaCaso").style.display = "none";
   document.getElementById("vistaEscenario").style.display = "block";
+  document.getElementById("textoPaso2").textContent = "Explorar resultados";
   document.getElementById("indicador2").classList.remove("actual");
   document.getElementById("indicador1").classList.add("actual");
   window.scrollTo(0, 0);
@@ -130,7 +144,6 @@ function mostrarPestana(nombre) {
   if (nombre === "mapa") pintarMapa();
   if (nombre === "calculo") pintarCalculo();
   if (nombre === "dijkstra") pintarDijkstra();
-  if (nombre === "caso") pintarCaso();
   if (nombre === "graficas") pintarGraficas();
 }
 
@@ -262,7 +275,8 @@ function pintarDijkstra() {
 }
 
 // =====================================================
-// Pestaña: Prueba tu caso
+// Prueba tu caso
+// Siempre se compara contra las 20 calles del escenario A (base)
 // =====================================================
 const EJEMPLOS = [
   { nombre: "Bache grave junto al hospital", s: 9, f: 800, d: 0 },
@@ -276,7 +290,7 @@ function leerCaso() {
     parseFloat(document.getElementById("casoS").value),
     parseInt(document.getElementById("casoF").value),
     parseInt(document.getElementById("casoD").value),
-    estado
+    ESC.A
   );
 }
 
@@ -304,7 +318,7 @@ function pintarCaso() {
     "<div><div class='small text-muted'>Prioridad</div>" +
     "<div class='numero-grande' style='color:" + colorPrioridad(r.Q) + "'>" + r.Q.toFixed(1) + "</div></div>" +
     "<div class='text-end'>" + etiquetaNivel(r.nivel) + "<br><b>" + NIVELES[r.nivel].accion + "</b></div></div>" +
-    "<p class='mt-2 mb-2'>Entre las 20 calles del escenario " + escenarioActual + " quedaría en el <b>lugar " + r.lugar +
+    "<p class='mt-2 mb-2'>Entre las 20 calles del escenario base quedaría en el <b>lugar " + r.lugar +
     "</b>. Si sólo se usara la severidad quedaría en el lugar " + r.lugarSev + ".</p>" + veredicto;
 
   graficarSalida("graficaCaso", r.inferencia, r.Q);
@@ -320,7 +334,7 @@ function pintarTablaCasos() {
   let html = "<thead class='table-dark'><tr><th>#</th><th>Daño</th><th>Tráfico</th><th>Distancia</th>" +
     "<th>Prioridad</th><th>Nivel</th><th>Lugar (modelo)</th><th>Lugar (sólo severidad)</th><th></th></tr></thead><tbody>";
   casos.forEach(function (c, i) {
-    const r = evaluarCaso(c.s, c.f, c.d, estado); // se recalcula con el escenario actual
+    const r = evaluarCaso(c.s, c.f, c.d, ESC.A); // siempre contra el escenario base
     html += "<tr><td>" + (i + 1) + "</td><td>" + r.s.toFixed(1) + "</td><td>" + r.f + "</td><td>" + textoCuadras(r.d) +
       "</td><td><b>" + r.Q.toFixed(1) + "</b></td><td>" + etiquetaNivel(r.nivel) + "</td><td>" + r.lugar +
       "</td><td>" + r.lugarSev + "</td><td><button class='btn btn-sm btn-outline-danger' onclick='borrarCaso(" + i +
@@ -361,6 +375,8 @@ document.querySelectorAll(".escenario-card").forEach(function (t) {
 
 document.getElementById("btnContinuar").addEventListener("click", irAExplorar);
 document.getElementById("btnCambiar").addEventListener("click", volverAEscenarios);
+document.getElementById("tarjetaCaso").addEventListener("click", irACaso);
+document.getElementById("btnVolverCaso").addEventListener("click", volverAEscenarios);
 
 document.querySelectorAll("#pestanas .nav-link").forEach(function (a) {
   a.addEventListener("click", function (e) {
