@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Priorizacion de vialidades</title>
+
+  <!-- Librerias (copias locales en lib/ para que funcione sin internet) -->
+  <link rel="stylesheet" href="lib/bootstrap.min.css">
+  <script src="lib/chart.umd.js"></script>
+
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+  <div class="container mt-4 mb-5">
+
+    <h2>Priorización de reparación de vialidades</h2>
+    <p class="text-muted">
+      ¿Qué calle dañada se debe reparar primero? El programa le da a cada calle una prioridad de 0 a 100
+      según qué tan dañada está, cuánto tráfico tiene y qué tan cerca está de un hospital, escuela o centro.
+    </p>
+
+    <!-- ===================== Escenarios ===================== -->
+    <h4 class="mt-4">1. Elige un escenario</h4>
+    <div class="row g-3 mb-4" id="tarjetasEscenario">
+      <div class="col-md-4">
+        <div class="escenario-card" data-escenario="A">
+          <canvas class="mini" id="miniA" width="220" height="220"></canvas>
+          <h5 class="mt-2">A · Datos base</h5>
+          <p class="small mb-0">Las 20 calles dañadas con sus datos originales. Sirve para comparar.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="escenario-card" data-escenario="B">
+          <canvas class="mini" id="miniB" width="220" height="220"></canvas>
+          <h5 class="mt-2">B · Más tráfico</h5>
+          <p class="small mb-0">Las 5 calles en azul reciben 30 % más tráfico. ¿Suben de prioridad?</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="escenario-card" data-escenario="C">
+          <canvas class="mini" id="miniC" width="220" height="220"></canvas>
+          <h5 class="mt-2">C · Hospital movido</h5>
+          <p class="small mb-0">El hospital se cambia a la otra esquina. ¿Qué calles cambian?</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="descEscenario" class="alert alert-info"></div>
+
+    <!-- ===================== Pestañas ===================== -->
+    <h4 class="mt-4">2. Explora</h4>
+    <ul class="nav nav-tabs" id="pestanas">
+      <li class="nav-item"><a class="nav-link active" href="#" data-pestana="mapa">Mapa y prioridades</a></li>
+      <li class="nav-item"><a class="nav-link" href="#" data-pestana="calculo">¿Cómo se calcula?</a></li>
+      <li class="nav-item"><a class="nav-link" href="#" data-pestana="dijkstra">Dijkstra paso a paso</a></li>
+      <li class="nav-item"><a class="nav-link" href="#" data-pestana="caso">Prueba tu caso</a></li>
+      <li class="nav-item"><a class="nav-link" href="#" data-pestana="graficas">Gráficas</a></li>
+    </ul>
+
+    <div class="contenido-pestana">
+
+      <!-- ---------- Mapa y prioridades ---------- -->
+      <div class="pestana" id="pestana-mapa">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <canvas id="mapa" class="mapa" width="560" height="560"></canvas>
+            <p class="small mt-2 mb-0">
+              <span class="cuadro" style="background:red"></span> H hospital
+              <span class="cuadro ms-2" style="background:blue"></span> E escuela
+              <span class="cuadro ms-2" style="background:green"></span> C centro ·
+              Calles dañadas: <span class="degradado"></span> menos → más urgente
+            </p>
+            <p class="small text-muted">Da clic en una calle del mapa o en la tabla.</p>
+          </div>
+          <div class="col-lg-5">
+            <div id="ficha" class="ficha mb-3"></div>
+            <h6>Orden de reparación</h6>
+            <div class="tabla-scroll">
+              <table class="table table-sm table-hover small mb-0" id="tablaOrden"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- Cálculo ---------- -->
+      <div class="pestana" id="pestana-calculo">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label for="selCalle" class="form-label mb-0"><b>Calle:</b></label>
+          <select id="selCalle" class="form-select" style="max-width: 220px;"></select>
+        </div>
+        <div id="resumenCalculo" class="alert alert-secondary small"></div>
+        <div class="row g-4">
+          <div class="col-md-6 col-lg-3">
+            <h6><span class="badge bg-primary">1</span> Datos de la calle</h6>
+            <table class="table table-bordered table-sm small" id="tablaDatos"></table>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <h6><span class="badge bg-primary">2</span> ¿Qué tanto es cada cosa?</h6>
+            <table class="table table-bordered table-sm small" id="tablaGrados"></table>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <h6><span class="badge bg-primary">3</span> Reglas que se cumplen</h6>
+            <ul class="small ps-3" id="listaReglas"></ul>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <h6><span class="badge bg-primary">4</span> Resultado</h6>
+            <div class="grafica"><canvas id="graficaSalida" height="230"></canvas></div>
+            <p class="small text-muted mt-1">Se juntan las reglas y se toma el centro de la figura (centroide).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- Dijkstra ---------- -->
+      <div class="pestana" id="pestana-dijkstra">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <canvas id="mapaDijkstra" class="mapa" width="560" height="560"></canvas>
+          </div>
+          <div class="col-lg-5">
+            <p>
+              Dijkstra calcula <b>a cuántas cuadras</b> está cada cruce del servicio más cercano.
+              Empieza en H, E y C y en cada paso avanza <b>una cuadra</b>.
+            </p>
+            <div class="d-flex gap-2 mb-3">
+              <button id="btnAnterior" class="btn btn-secondary">◀ Anterior</button>
+              <button id="btnSiguiente" class="btn btn-primary flex-fill">Siguiente ▶</button>
+              <button id="btnReiniciar" class="btn btn-outline-secondary">Reiniciar</button>
+            </div>
+            <div id="explicacionDijkstra" class="alert alert-warning"></div>
+            <p class="small text-muted">
+              Amarillo = cruces alcanzados en este paso · Azul claro = pasos anteriores · ? = todavía no se alcanza.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- Prueba tu caso ---------- -->
+      <div class="pestana" id="pestana-caso">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <p class="mb-2">Escribe los datos de una calle (real o inventada) y mira qué prioridad le da el modelo.</p>
+            <p class="small mb-1"><b>Ejemplos rápidos:</b></p>
+            <div class="d-flex flex-wrap gap-2 mb-3" id="ejemplos"></div>
+
+            <label class="form-label">Severidad del daño (0 = nada, 10 = muy grave): <b id="txtS"></b></label>
+            <input type="range" class="form-range" id="casoS" min="0" max="10" step="0.5" value="7">
+
+            <label class="form-label">Tráfico (vehículos por hora): <b id="txtF"></b></label>
+            <input type="range" class="form-range" id="casoF" min="0" max="1000" step="10" value="600">
+
+            <label class="form-label">Distancia al servicio más cercano: <b id="txtD"></b></label>
+            <input type="range" class="form-range" id="casoD" min="0" max="8" step="1" value="1">
+
+            <button id="btnAgregar" class="btn btn-success w-100 mt-2">Guardar este caso en la tabla</button>
+          </div>
+
+          <div class="col-lg-7">
+            <div id="resultadoCaso" class="ficha mb-3"></div>
+            <div class="grafica"><canvas id="graficaCaso" width="600" height="250"></canvas></div>
+          </div>
+        </div>
+
+        <h6 class="mt-4">Mis casos</h6>
+        <div class="table-responsive">
+          <table class="table table-bordered table-sm small" id="tablaCasos"></table>
+        </div>
+      </div>
+
+      <!-- ---------- Gráficas ---------- -->
+      <div class="pestana" id="pestana-graficas">
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h6 id="tituloQ">Prioridad de cada calle</h6>
+            <div class="grafica"><canvas id="graficaQ" height="300"></canvas></div>
+          </div>
+          <div class="col-lg-6">
+            <h6>Lugar con sólo severidad vs lugar con el modelo</h6>
+            <div class="grafica"><canvas id="graficaRanking" height="300"></canvas></div>
+          </div>
+          <div class="col-lg-6">
+            <h6>¿Cuánto cambia la prioridad en B y C respecto a A?</h6>
+            <div class="grafica"><canvas id="graficaEscenarios" height="260"></canvas></div>
+          </div>
+          <div class="col-lg-6">
+            <h6>Cómo entiende el modelo cada variable</h6>
+            <select id="selVariable" class="form-select form-select-sm mb-2" style="max-width: 250px;">
+              <option value="S">Severidad</option>
+              <option value="F">Flujo</option>
+              <option value="P">Proximidad</option>
+              <option value="Q">Prioridad (salida)</option>
+            </select>
+            <div class="grafica"><canvas id="graficaFunciones" height="230"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Codigo del proyecto (el orden importa) -->
+  <script src="js/datos.js"></script>
+  <script src="js/grafo.js"></script>
+  <script src="js/difuso.js"></script>
+  <script src="js/modelo.js"></script>
+  <script src="js/mapa.js"></script>
+  <script src="js/graficas.js"></script>
+  <script src="js/pruebas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

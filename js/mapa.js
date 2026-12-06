@@ -1,0 +1,199 @@
+// =====================================================
+// mapa.js
+// Dibuja la red en un <canvas>. Se usa para:
+//   - el mapa principal (calles dañadas con su prioridad)
+//   - el mapa de Dijkstra (distancia de cada cruce)
+//   - los diagramas pequeños de los escenarios
+// =====================================================
+
+const COLOR_SERVICIO = { H: "red", E: "blue", C: "green" };
+
+// Color según la prioridad: amarillo (bajo) a rojo (alto)
+function colorPrioridad(q) {
+  const t = Math.max(0, Math.min(1, q / 100));
+  const verde = Math.round(220 * (1 - t));
+  return "rgb(255," + verde + ",0)";
+}
+
+// Posición en pixeles de un nodo dentro de un canvas
+function posicion(cv, nodo) {
+  const margen = cv.width * 0.09;
+  const celda = (cv.width - 2 * margen) / (N - 1);
+  return { x: margen + (nodo % N) * celda, y: margen + Math.floor(nodo / N) * celda };
+}
+
+function linea(ctx, a, b, color, grosor, punteada) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = grosor;
+  ctx.setLineDash(punteada ? [6, 5] : []);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function circulo(ctx, x, y, r, relleno) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.fillStyle = relleno;
+  ctx.fill();
+  ctx.strokeStyle = "black";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function texto(ctx, t, x, y, color, tam) {
+  ctx.fillStyle = color;
+  ctx.font = tam + "px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(t, x, y);
+}
+
+function cuadroServicio(ctx, p, letra, tam, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(p.x - tam / 2, p.y - tam / 2, tam, tam);
+  texto(ctx, letra, p.x, p.y + 1, "white", tam * 0.6);
+}
+
+// ---------- Mapa principal ----------
+function dibujarMapa(cv, estado, seleccionada) {
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
+
+  for (const c of estado.calles) {
+    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    if (c.id === seleccionada) linea(ctx, a, b, "black", 16);
+    linea(ctx, a, b, colorPrioridad(c.Q), 9);
+  }
+
+  for (let n = 0; n < NUM_NODOS; n++) {
+    const p = posicion(cv, n);
+    circulo(ctx, p.x, p.y, 6, "white");
+  }
+
+  for (const c of estado.calles) {
+    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.fillStyle = c.id === seleccionada ? "black" : "white";
+    ctx.fillRect(mx - 11, my - 9, 22, 18);
+    ctx.strokeStyle = "black";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx - 11, my - 9, 22, 18);
+    texto(ctx, c.id, mx, my, c.id === seleccionada ? "white" : "black", 12);
+  }
+
+  for (const letra in estado.servicios) {
+    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 30, COLOR_SERVICIO[letra]);
+  }
+}
+
+// ---------- Mapa de Dijkstra ----------
+// ola = hasta qué distancia se muestran los cruces
+function dibujarDijkstra(cv, estado, ola, resaltarOla) {
+  const ctx = cv.getContext("2d");
+  const dist = estado.dijkstra.dist;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
+
+  // camino por el que llegó la búsqueda a cada cruce
+  for (let v = 0; v < NUM_NODOS; v++) {
+    const p = estado.dijkstra.predecesor[v];
+    if (p !== -1 && dist[v] <= ola) linea(ctx, posicion(cv, p), posicion(cv, v), "#3399ff", 5);
+  }
+
+  for (let n = 0; n < NUM_NODOS; n++) {
+    const p = posicion(cv, n);
+    if (dist[n] <= ola) {
+      circulo(ctx, p.x, p.y, 16, resaltarOla && dist[n] === ola ? "yellow" : "#bbddff");
+      texto(ctx, dist[n], p.x, p.y, "black", 16);
+    } else {
+      circulo(ctx, p.x, p.y, 16, "white");
+      texto(ctx, "?", p.x, p.y, "gray", 14);
+    }
+  }
+
+  for (const letra in estado.servicios) {
+    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 32, COLOR_SERVICIO[letra]);
+  }
+}
+
+// ---------- Diagrama pequeño de un escenario ----------
+function dibujarMini(cv, estado) {
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#dddddd", 3);
+
+  for (const c of estado.calles) {
+    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    // en B se marcan en azul las calles con más tráfico
+    if (estado.escenario === "B" && CALLES_ESCENARIO_B.includes(c.id)) linea(ctx, a, b, "#0d6efd", 10);
+    linea(ctx, a, b, colorPrioridad(c.Q), 4);
+  }
+
+  // en C se dibuja dónde estaba el hospital y una flecha a donde se movió
+  if (estado.escenario === "C") {
+    const antes = posicion(cv, SERVICIOS_BASE.H);
+    const ahora = posicion(cv, estado.servicios.H);
+    ctx.strokeStyle = "red";
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(antes.x - 9, antes.y - 9, 18, 18);
+    ctx.setLineDash([]);
+    flecha(ctx, { x: antes.x + 14, y: antes.y - 14 }, { x: ahora.x - 14, y: ahora.y - 14 }, "red");
+  }
+
+  for (const letra in estado.servicios) {
+    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 18, COLOR_SERVICIO[letra]);
+  }
+}
+
+function flecha(ctx, a, b, color) {
+  // línea curva hacia arriba
+  const cx = (a.x + b.x) / 2, cy = a.y - 18;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+  ctx.stroke();
+  // punta
+  const ang = Math.atan2(b.y - cy, b.x - cx);
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y);
+  ctx.lineTo(b.x - 9 * Math.cos(ang - 0.4), b.y - 9 * Math.sin(ang - 0.4));
+  ctx.lineTo(b.x - 9 * Math.cos(ang + 0.4), b.y - 9 * Math.sin(ang + 0.4));
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+// Devuelve el id de la calle dañada más cercana al clic (o null)
+function calleEnClic(cv, evento, estado) {
+  const rect = cv.getBoundingClientRect();
+  const escala = cv.width / rect.width;
+  const x = (evento.clientX - rect.left) * escala;
+  const y = (evento.clientY - rect.top) * escala;
+
+  let mejor = null;
+  let menorDistancia = 20; // tolerancia en pixeles
+  for (const c of estado.calles) {
+    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    // distancia de un punto a un segmento
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
+    const dist = Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+    if (dist < menorDistancia) {
+      menorDistancia = dist;
+      mejor = c.id;
+    }
+  }
+  return mejor;
+}

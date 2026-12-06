@@ -1,0 +1,118 @@
+/* Estilos propios (lo demás es de Bootstrap) */
+
+body {
+  font-size: 17px;
+}
+
+/* ---------- Tarjetas de escenario ---------- */
+.escenario-card {
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  cursor: pointer;
+  background-color: white;
+  height: 100%;
+}
+
+.escenario-card:hover {
+  border-color: #6ea8fe;
+}
+
+.escenario-card.seleccionado {
+  border: 3px solid #0d6efd;
+  background-color: #f0f6ff;
+}
+
+.mini {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  border: 1px solid #ccc;
+}
+
+/* ---------- Pestañas ---------- */
+.nav-tabs .nav-link {
+  font-weight: 500;
+}
+
+.contenido-pestana {
+  border: 1px solid #dee2e6;
+  border-top: none;
+  padding: 20px;
+  background-color: white;
+}
+
+.pestana {
+  display: none;
+}
+
+.pestana.activa {
+  display: block;
+}
+
+/* ---------- Mapa ---------- */
+.mapa {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  border: 1px solid #999;
+  background-color: white;
+  cursor: pointer;
+}
+
+.cuadro {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+
+.degradado {
+  display: inline-block;
+  width: 60px;
+  height: 10px;
+  background: linear-gradient(90deg, rgb(255,220,0), rgb(255,0,0));
+}
+
+/* ---------- Ficha y tabla de orden ---------- */
+.ficha {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 14px;
+  background-color: #fafafa;
+}
+
+.numero-grande {
+  font-size: 44px;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.tabla-scroll {
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+}
+
+#tablaOrden tr {
+  cursor: pointer;
+}
+
+#tablaOrden tr.fila-sel td {
+  background-color: #cfe2ff;
+}
+
+.barra {
+  height: 12px;
+  background-color: red;
+}
+
+.barra-alfa {
+  height: 5px;
+  background-color: red;
+}
+
+.grafica {
+  position: relative;
+  width: 100%;
+}
