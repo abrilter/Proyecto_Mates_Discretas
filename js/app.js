@@ -57,8 +57,8 @@ function top5(esc) {
 
 function mostrarDescEscenario() {
   const info = INFO_ESCENARIOS[escenarioActual];
-  let html = "<b>Qué cambia:</b> " + info.cambia + "<br>" +
-    "<b>Qué se evalúa:</b> " + info.pregunta + "<br>";
+  let html = "<b>¿Qué cambia?</b> " + info.cambia + "<br>" +
+    "<b>¿Qué se evalúa?</b> " + info.pregunta + "<br>";
 
   if (escenarioActual === "A") {
     html += "<b>Resultado:</b> las 5 calles más urgentes son " + top5(ESC.A) + ".";
@@ -89,7 +89,7 @@ function seleccionarEscenario(clave) {
   });
   const info = INFO_ESCENARIOS[clave];
   document.getElementById("previaEscenario").innerHTML =
-    "<b>" + info.nombre + "</b><br><b>Qué cambia:</b> " + info.cambia + "<br><b>Qué se evalúa:</b> " + info.pregunta;
+    "<b>" + info.nombre + "</b><br><b>¿Qué cambia?</b> " + info.cambia + "<br><b>¿Qué se evalúa?</b> " + info.pregunta;
   document.getElementById("btnContinuar").textContent = "Continuar con el escenario " + clave + " →";
 }
 
