@@ -390,6 +390,7 @@ document.getElementById("selVariable").addEventListener("change", function (e) {
 dibujarMini(document.getElementById("miniA"), ESC.A);
 dibujarMini(document.getElementById("miniB"), ESC.B);
 dibujarMini(document.getElementById("miniC"), ESC.C);
+dibujarLeyendas();
 seleccionarEscenario("A");
 
 // Las pruebas se ejecutan en la consola del navegador (F12)

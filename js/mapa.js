@@ -51,10 +51,77 @@ function texto(ctx, t, x, y, color, tam) {
   ctx.fillText(t, x, y);
 }
 
-function cuadroServicio(ctx, p, letra, tam, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(p.x - tam / 2, p.y - tam / 2, tam, tam);
-  texto(ctx, letra, p.x, p.y + 1, "white", tam * 0.6);
+// Dibuja el icono de un servicio centrado en (x, y).
+// tipo: "H" hospital, "E" escuela, "C" centro. tam = lado del icono en pixeles.
+function dibujarIcono(ctx, tipo, x, y, tam) {
+  const color = COLOR_SERVICIO[tipo];
+  const s = tam;
+  const izq = x - s / 2, arriba = y - s / 2;
+  ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(1, s / 16);
+
+  if (tipo === "H") {
+    // cuadro rojo con una cruz blanca
+    ctx.fillStyle = color;
+    ctx.fillRect(izq, arriba, s, s);
+    ctx.fillStyle = "white";
+    const largo = s * 0.64, ancho = s * 0.22;
+    ctx.fillRect(x - ancho / 2, y - largo / 2, ancho, largo);
+    ctx.fillRect(x - largo / 2, y - ancho / 2, largo, ancho);
+    return;
+  }
+
+  // fondo blanco con borde del color del servicio (para que se vea sobre las calles)
+  ctx.fillStyle = "white";
+  ctx.fillRect(izq, arriba, s, s);
+  ctx.strokeStyle = color;
+  ctx.strokeRect(izq, arriba, s, s);
+
+  if (tipo === "E") {
+    // escuela: techo en triángulo, edificio, puerta, ventanas y banderita
+    ctx.fillStyle = color;
+    triangulo(ctx, x - s * 0.40, y - s * 0.04, x, y - s * 0.28, x + s * 0.40, y - s * 0.04);
+    ctx.fillRect(x - s * 0.32, y - s * 0.05, s * 0.64, s * 0.40);
+    ctx.fillStyle = "white";
+    ctx.fillRect(x - s * 0.07, y + s * 0.14, s * 0.14, s * 0.21);  // puerta
+    ctx.fillRect(x - s * 0.24, y + s * 0.03, s * 0.11, s * 0.11);  // ventana izquierda
+    ctx.fillRect(x + s * 0.13, y + s * 0.03, s * 0.11, s * 0.11);  // ventana derecha
+    // asta y bandera
+    ctx.strokeStyle = "black";
+    ctx.beginPath();
+    ctx.moveTo(x, y - s * 0.28);
+    ctx.lineTo(x, y - s * 0.46);
+    ctx.stroke();
+    ctx.fillStyle = "red";
+    triangulo(ctx, x, y - s * 0.46, x + s * 0.20, y - s * 0.41, x, y - s * 0.35);
+  } else if (tipo === "C") {
+    // centro: edificio con frontón, columnas y escalón (palacio municipal)
+    ctx.fillStyle = color;
+    triangulo(ctx, x - s * 0.42, y - s * 0.16, x, y - s * 0.40, x + s * 0.42, y - s * 0.16);
+    ctx.fillRect(x - s * 0.40, y - s * 0.16, s * 0.80, s * 0.08);   // viga
+    for (const cx of [-0.29, -0.10, 0.10, 0.29]) {
+      ctx.fillRect(x + s * cx - s * 0.055, y - s * 0.08, s * 0.11, s * 0.34); // columna
+    }
+    ctx.fillRect(x - s * 0.44, y + s * 0.26, s * 0.88, s * 0.10);   // escalón
+  }
+}
+
+function triangulo(ctx, x1, y1, x2, y2, x3, y3) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineTo(x3, y3);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Dibuja los iconos de las leyendas: <canvas data-icono="H">
+function dibujarLeyendas() {
+  for (const cv of document.querySelectorAll("canvas[data-icono]")) {
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    dibujarIcono(ctx, cv.dataset.icono, cv.width / 2, cv.height / 2, cv.width - 2);
+  }
 }
 
 // ---------- Mapa principal ----------
@@ -88,7 +155,8 @@ function dibujarMapa(cv, estado, seleccionada) {
   }
 
   for (const letra in estado.servicios) {
-    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 30, COLOR_SERVICIO[letra]);
+    const p = posicion(cv, estado.servicios[letra]);
+    dibujarIcono(ctx, letra, p.x, p.y, 30);
   }
 }
 
@@ -120,7 +188,8 @@ function dibujarDijkstra(cv, estado, ola, resaltarOla) {
   }
 
   for (const letra in estado.servicios) {
-    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 32, COLOR_SERVICIO[letra]);
+    const p = posicion(cv, estado.servicios[letra]);
+    dibujarIcono(ctx, letra, p.x, p.y, 32);
   }
 }
 
@@ -151,7 +220,8 @@ function dibujarMini(cv, estado) {
   }
 
   for (const letra in estado.servicios) {
-    cuadroServicio(ctx, posicion(cv, estado.servicios[letra]), letra, 18, COLOR_SERVICIO[letra]);
+    const p = posicion(cv, estado.servicios[letra]);
+    dibujarIcono(ctx, letra, p.x, p.y, 18);
   }
 }
 
