@@ -57,8 +57,7 @@ function top5(esc) {
 
 function mostrarDescEscenario() {
   const info = INFO_ESCENARIOS[escenarioActual];
-  let html = "<h5 class='mb-1'>" + info.nombre + "</h5>" +
-    "<b>Qué cambia:</b> " + info.cambia + "<br>" +
+  let html = "<b>Qué cambia:</b> " + info.cambia + "<br>" +
     "<b>Qué se evalúa:</b> " + info.pregunta + "<br>";
 
   if (escenarioActual === "A") {
@@ -80,6 +79,7 @@ function mostrarDescEscenario() {
   document.getElementById("descEscenario").innerHTML = html;
 }
 
+// Paso 1: sólo se marca la tarjeta y se muestra una vista previa
 function seleccionarEscenario(clave) {
   escenarioActual = clave;
   estado = ESC[clave];
@@ -87,8 +87,31 @@ function seleccionarEscenario(clave) {
   document.querySelectorAll(".escenario-card").forEach(function (t) {
     t.classList.toggle("seleccionado", t.dataset.escenario === clave);
   });
+  const info = INFO_ESCENARIOS[clave];
+  document.getElementById("previaEscenario").innerHTML =
+    "<b>" + info.nombre + "</b><br><b>Qué cambia:</b> " + info.cambia + "<br><b>Qué se evalúa:</b> " + info.pregunta;
+  document.getElementById("btnContinuar").textContent = "Continuar con el escenario " + clave + " →";
+}
+
+// Pasar al paso 2
+function irAExplorar() {
+  document.getElementById("vistaEscenario").style.display = "none";
+  document.getElementById("vistaExplorar").style.display = "block";
+  document.getElementById("indicador1").classList.remove("actual");
+  document.getElementById("indicador2").classList.add("actual");
+  document.getElementById("tituloEscenario").textContent = INFO_ESCENARIOS[escenarioActual].nombre;
   mostrarDescEscenario();
-  mostrarPestana(pestanaActual); // se vuelve a dibujar la pestaña abierta
+  mostrarPestana(pestanaActual); // se dibuja ya visible, así las gráficas toman su tamaño
+  window.scrollTo(0, 0);
+}
+
+// Regresar al paso 1
+function volverAEscenarios() {
+  document.getElementById("vistaExplorar").style.display = "none";
+  document.getElementById("vistaEscenario").style.display = "block";
+  document.getElementById("indicador2").classList.remove("actual");
+  document.getElementById("indicador1").classList.add("actual");
+  window.scrollTo(0, 0);
 }
 
 // =====================================================
@@ -336,6 +359,9 @@ document.querySelectorAll(".escenario-card").forEach(function (t) {
   t.addEventListener("click", function () { seleccionarEscenario(t.dataset.escenario); });
 });
 
+document.getElementById("btnContinuar").addEventListener("click", irAExplorar);
+document.getElementById("btnCambiar").addEventListener("click", volverAEscenarios);
+
 document.querySelectorAll("#pestanas .nav-link").forEach(function (a) {
   a.addEventListener("click", function (e) {
     e.preventDefault();
@@ -392,6 +418,7 @@ dibujarMini(document.getElementById("miniB"), ESC.B);
 dibujarMini(document.getElementById("miniC"), ESC.C);
 dibujarLeyendas();
 seleccionarEscenario("A");
+document.getElementById("indicador1").classList.add("actual");
 
 // Las pruebas se ejecutan en la consola del navegador (F12)
 ejecutarPruebas();

@@ -21,36 +21,62 @@
       según qué tan dañada está, cuánto tráfico tiene y qué tan cerca está de un hospital, escuela o centro.
     </p>
 
-    <!-- ===================== Escenarios ===================== -->
-    <h4 class="mt-4">1. Elige un escenario</h4>
-    <div class="row g-3 mb-4" id="tarjetasEscenario">
-      <div class="col-md-4">
-        <div class="escenario-card" data-escenario="A">
-          <canvas class="mini" id="miniA" width="220" height="220"></canvas>
-          <h5 class="mt-2">A · Datos base</h5>
-          <p class="small mb-0">Las 20 calles dañadas con sus datos originales. Sirve para comparar.</p>
+    <!-- Indicador de pasos -->
+    <div class="pasos-wizard mb-4">
+      <div class="paso-wizard" id="indicador1"><span class="circulo-paso">1</span> Elegir escenario</div>
+      <div class="linea-paso"></div>
+      <div class="paso-wizard" id="indicador2"><span class="circulo-paso">2</span> Explorar resultados</div>
+    </div>
+
+    <!-- ===================== PASO 1: Escenario ===================== -->
+    <div id="vistaEscenario">
+      <h4>Paso 1: Elige un escenario</h4>
+      <p class="text-muted">Da clic en una tarjeta. Si es la primera vez, empieza con el A.</p>
+      <div class="row g-3 mb-3" id="tarjetasEscenario">
+        <div class="col-md-4">
+          <div class="escenario-card" data-escenario="A">
+            <canvas class="mini" id="miniA" width="220" height="220"></canvas>
+            <h5 class="mt-2">A · Datos base</h5>
+            <p class="small mb-0">Las 20 calles dañadas con sus datos originales. Sirve para comparar.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="escenario-card" data-escenario="B">
+            <canvas class="mini" id="miniB" width="220" height="220"></canvas>
+            <h5 class="mt-2">B · Más tráfico</h5>
+            <p class="small mb-0">Las 5 calles en azul reciben 30 % más tráfico. ¿Suben de prioridad?</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="escenario-card" data-escenario="C">
+            <canvas class="mini" id="miniC" width="220" height="220"></canvas>
+            <h5 class="mt-2">C · Hospital movido</h5>
+            <p class="small mb-0">El hospital se cambia a la otra esquina. ¿Qué calles cambian?</p>
+          </div>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="escenario-card" data-escenario="B">
-          <canvas class="mini" id="miniB" width="220" height="220"></canvas>
-          <h5 class="mt-2">B · Más tráfico</h5>
-          <p class="small mb-0">Las 5 calles en azul reciben 30 % más tráfico. ¿Suben de prioridad?</p>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="escenario-card" data-escenario="C">
-          <canvas class="mini" id="miniC" width="220" height="220"></canvas>
-          <h5 class="mt-2">C · Hospital movido</h5>
-          <p class="small mb-0">El hospital se cambia a la otra esquina. ¿Qué calles cambian?</p>
-        </div>
+
+      <div id="previaEscenario" class="alert alert-light border"></div>
+      <div class="text-end">
+        <button id="btnContinuar" class="btn btn-primary btn-lg">Continuar →</button>
       </div>
     </div>
 
-    <div id="descEscenario" class="alert alert-info"></div>
+    <!-- ===================== PASO 2: Explorar ===================== -->
+    <div id="vistaExplorar" style="display: none;">
+
+      <!-- barra del escenario elegido (separa bien del paso 1) -->
+      <div class="barra-escenario d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="small">Paso 2: Explorar resultados</div>
+          <h4 class="mb-0" id="tituloEscenario"></h4>
+        </div>
+        <button id="btnCambiar" class="btn btn-light">← Cambiar escenario</button>
+      </div>
+
+      <div id="descEscenario" class="alert alert-info"></div>
 
     <!-- ===================== Pestañas ===================== -->
-    <h4 class="mt-4">2. Explora</h4>
     <ul class="nav nav-tabs" id="pestanas">
       <li class="nav-item"><a class="nav-link active" href="#" data-pestana="mapa">Mapa y prioridades</a></li>
       <li class="nav-item"><a class="nav-link" href="#" data-pestana="calculo">¿Cómo se calcula?</a></li>
@@ -66,13 +92,20 @@
         <div class="row g-4">
           <div class="col-lg-7">
             <canvas id="mapa" class="mapa" width="560" height="560"></canvas>
-            <p class="small mt-2 mb-0">
-              <canvas data-icono="H" width="36" height="36" style="width:18px; height:18px; vertical-align:middle;"></canvas> Hospital
-              <canvas data-icono="E" width="36" height="36" class="ms-2" style="width:18px; height:18px; vertical-align:middle;"></canvas> Escuela
-              <canvas data-icono="C" width="36" height="36" class="ms-2" style="width:18px; height:18px; vertical-align:middle;"></canvas> Centro ·
-              Calles dañadas: <span class="degradado"></span> menos → más urgente
-            </p>
-            <p class="small text-muted">Da clic en una calle del mapa o en la tabla.</p>
+            <div class="leyenda mt-3">
+              <div class="leyenda-fila">
+                <b class="leyenda-titulo">Servicios</b>
+                <span><canvas data-icono="H" width="44" height="44" class="icono-leyenda"></canvas> Hospital</span>
+                <span><canvas data-icono="E" width="44" height="44" class="icono-leyenda"></canvas> Escuela</span>
+                <span><canvas data-icono="C" width="44" height="44" class="icono-leyenda"></canvas> Centro</span>
+              </div>
+              <div class="leyenda-fila">
+                <b class="leyenda-titulo">Calles</b>
+                <span><span class="tramo" style="background:#ccc"></span> En buen estado</span>
+                <span><span class="tramo degradado"></span> Dañada (amarillo = menos urgente, rojo = más urgente)</span>
+              </div>
+            </div>
+            <p class="small text-muted mt-2">Da clic en una calle del mapa o en la tabla.</p>
           </div>
           <div class="col-lg-5">
             <div id="ficha" class="ficha mb-3"></div>
@@ -129,9 +162,16 @@
               <button id="btnReiniciar" class="btn btn-outline-secondary">Reiniciar</button>
             </div>
             <div id="explicacionDijkstra" class="alert alert-warning"></div>
-            <p class="small text-muted">
-              Amarillo = cruces alcanzados en este paso · Azul claro = pasos anteriores · ? = todavía no se alcanza.
-            </p>
+            <div class="leyenda">
+              <div class="leyenda-fila">
+                <span><span class="nodo" style="background:yellow">1</span> Este paso</span>
+                <span><span class="nodo" style="background:#bbddff">0</span> Pasos anteriores</span>
+                <span><span class="nodo" style="background:white;color:gray">?</span> Sin alcanzar</span>
+              </div>
+              <div class="leyenda-fila">
+                <span><span class="tramo" style="background:#3399ff"></span> Camino que siguió la búsqueda</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -197,6 +237,7 @@
       </div>
 
     </div>
+    </div> <!-- fin vistaExplorar -->
   </div>
 
   <!-- Codigo del proyecto (el orden importa) -->

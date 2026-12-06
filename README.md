@@ -38,7 +38,8 @@ Los scripts se cargan en ese orden, porque cada archivo usa funciones de los ant
 
 ## Cómo se usa
 
-1. Elige un escenario dando clic en una de las tres tarjetas (A, B o C). Toda la página se actualiza.
+1. Paso 1: elige un escenario dando clic en una tarjeta (A, B o C) y presiona "Continuar".
+   En el paso 2 puedes regresar con el botón "Cambiar escenario".
 2. Usa las pestañas:
    - **Mapa y prioridades:** mapa de la red y orden de reparación. Clic en una calle para ver su ficha.
    - **¿Cómo se calcula?:** los 4 pasos del sistema difuso para la calle elegida.

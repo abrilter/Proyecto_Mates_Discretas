@@ -116,3 +116,118 @@ body {
   position: relative;
   width: 100%;
 }
+
+/* ---------- Wizard (pasos 1 y 2) ---------- */
+.pasos-wizard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.paso-wizard {
+  color: #999;
+  font-weight: 500;
+}
+
+.paso-wizard.actual {
+  color: #0d6efd;
+  font-weight: bold;
+}
+
+.circulo-paso {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  border-radius: 50%;
+  text-align: center;
+  background-color: #ddd;
+  color: white;
+  margin-right: 4px;
+}
+
+.paso-wizard.actual .circulo-paso {
+  background-color: #0d6efd;
+}
+
+.linea-paso {
+  flex: 0 0 60px;
+  height: 2px;
+  background-color: #ccc;
+}
+
+.barra-escenario {
+  background-color: #0d6efd;
+  color: white;
+  padding: 14px 18px;
+  border-radius: 8px;
+}
+
+/* ---------- Leyendas ---------- */
+.leyenda {
+  background-color: #f1f3f5;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+.leyenda-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 4px 0;
+}
+
+.leyenda-fila + .leyenda-fila {
+  border-top: 1px solid #ddd;
+  margin-top: 4px;
+  padding-top: 8px;
+}
+
+.leyenda-titulo {
+  width: 80px;
+}
+
+.servicio {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  color: white;
+  font-weight: bold;
+  font-size: 13px;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+
+.tramo {
+  display: inline-block;
+  width: 40px;
+  height: 8px;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+
+.nodo {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  line-height: 22px;
+  border-radius: 50%;
+  border: 1px solid black;
+  text-align: center;
+  font-size: 13px;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+
+.icono-leyenda {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  margin-right: 3px;
+}
