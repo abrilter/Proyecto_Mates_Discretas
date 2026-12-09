@@ -1,56 +1,88 @@
 // =====================================================
 // grafo.js
-// Red vial como grafo no dirigido G = (V, E, w)
-// V = {0, ..., 24} en una cuadrícula de 5x5 y w(e) = 1 (una cuadra).
-// Con pesos iguales Dijkstra da lo mismo que BFS, pero se usa Dijkstra
-// para que el programa siga sirviendo si las calles tuvieran longitudes
-// o tiempos de recorrido distintos (sólo habría que cambiar peso()).
+// Red vial como grafo no dirigido G = (V, E, w).
+//   - construirGrafo(nodos, aristas): cualquier red (por ejemplo, la de un CSV),
+//     con w(e) = longitud de la calle.
+//   - construirCuadricula(): la red de 5x5 de los escenarios A, B y C,
+//     con w(e) = 1 (una cuadra).
+// Dijkstra funciona igual para las dos. Con pesos iguales da lo mismo que BFS;
+// con longitudes distintas ya no (ver las pruebas).
 // =====================================================
 
-const N = 5;            // tamaño de la cuadrícula
-const NUM_NODOS = N * N;
-const D_MAX = 8;        // diámetro de la cuadrícula (4 + 4 pasos)
+const N = 5;      // tamaño de la cuadrícula
+const D_MAX = 8;  // diámetro de la cuadrícula (4 + 4 cuadras); es el D de la proximidad en A, B y C
 
-// Construye la lista de aristas (u, v) entre vecinos inmediatos
-function construirAristas() {
+// nodos:   [{ id, x, y }]          (x, y sirven para dibujar)
+// aristas: [{ u, v, peso }]        (u y v son posiciones en el arreglo de nodos)
+function construirGrafo(nodos, aristas) {
+  const adyacencia = [];
+  for (let i = 0; i < nodos.length; i++) adyacencia.push([]);
+  for (const a of aristas) {
+    adyacencia[a.u].push({ v: a.v, peso: a.peso });
+    adyacencia[a.v].push({ v: a.u, peso: a.peso });
+  }
+
+  // posiciones entre 0 y 1 para dibujar, respetando la proporción (la escala es la misma en x y en y)
+  const xs = nodos.map(function (n) { return n.x; });
+  const ys = nodos.map(function (n) { return n.y; });
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const lado = Math.max(maxX - minX, maxY - minY) || 1;
+  const sobraX = (1 - (maxX - minX) / lado) / 2; // para centrar el dibujo
+  const sobraY = (1 - (maxY - minY) / lado) / 2;
+  const lugar = nodos.map(function (n) {
+    return { x: sobraX + (n.x - minX) / lado, y: sobraY + (n.y - minY) / lado };
+  });
+
+  return { numNodos: nodos.length, nodos: nodos, aristas: aristas, adyacencia: adyacencia, lugar: lugar };
+}
+
+// La cuadrícula de 5x5: el nodo i está en la fila floor(i / 5) y la columna i % 5
+function construirCuadricula() {
+  const nodos = [];
   const aristas = [];
   for (let fila = 0; fila < N; fila++) {
     for (let col = 0; col < N; col++) {
       const nodo = fila * N + col;
-      if (col < N - 1) aristas.push([nodo, nodo + 1]);   // vecino a la derecha
-      if (fila < N - 1) aristas.push([nodo, nodo + N]);  // vecino de abajo
+      nodos.push({ id: nodo, x: col, y: fila });
+      if (col < N - 1) aristas.push({ u: nodo, v: nodo + 1, peso: 1 });   // vecino a la derecha
+      if (fila < N - 1) aristas.push({ u: nodo, v: nodo + N, peso: 1 });  // vecino de abajo
     }
   }
-  return aristas;
+  return construirGrafo(nodos, aristas);
 }
 
-const ARISTAS = construirAristas();
-
-// Lista de adyacencia
-const ADYACENCIA = [];
-for (let i = 0; i < NUM_NODOS; i++) ADYACENCIA.push([]);
-for (const [u, v] of ARISTAS) {
-  ADYACENCIA[u].push(v);
-  ADYACENCIA[v].push(u);
-}
-
-// Peso de la calle entre u y v (por ahora todas valen 1 cuadra)
-function peso(u, v) {
-  return 1;
-}
+const CUADRICULA = construirCuadricula();
 
 // Datos básicos del grafo para mostrarlos en la página
-function datosGrafo() {
-  const grados = ADYACENCIA.map(function (vecinos) { return vecinos.length; });
+function datosGrafo(grafo) {
+  const grados = grafo.adyacencia.map(function (vecinos) { return vecinos.length; });
   const cuantosPorGrado = {}; // cuántos cruces hay de cada grado
   for (const g of grados) cuantosPorGrado[g] = (cuantosPorGrado[g] || 0) + 1;
   const sumaGrados = grados.reduce(function (a, b) { return a + b; }, 0);
 
-  // diámetro = la distancia más grande entre dos cruces
-  let diametro = 0;
-  for (let u = 0; u < NUM_NODOS; u++) diametro = Math.max(diametro, Math.max(...bfs(u)));
+  // componentes conexas: se lanza un BFS desde cada nodo que todavía no tiene componente
+  const componente = new Array(grafo.numNodos).fill(-1);
+  let componentes = 0;
+  for (let s = 0; s < grafo.numNodos; s++) {
+    if (componente[s] !== -1) continue;
+    const dist = bfs(grafo, s);
+    for (let v = 0; v < grafo.numNodos; v++) if (dist[v] < Infinity) componente[v] = componentes;
+    componentes++;
+  }
 
-  return { nodos: NUM_NODOS, aristas: ARISTAS.length, cuantosPorGrado: cuantosPorGrado, sumaGrados: sumaGrados, diametro: diametro };
+  // diámetro en número de calles (sólo si es conexo y no es muy grande)
+  let diametro = null;
+  if (componentes === 1 && grafo.numNodos <= 400) {
+    diametro = 0;
+    for (let u = 0; u < grafo.numNodos; u++) diametro = Math.max(diametro, Math.max(...bfs(grafo, u)));
+  }
+
+  const pesos = grafo.aristas.map(function (a) { return a.peso; });
+  return {
+    nodos: grafo.numNodos, aristas: grafo.aristas.length, cuantosPorGrado: cuantosPorGrado, sumaGrados: sumaGrados,
+    componentes: componentes, diametro: diametro, pesoMin: Math.min(...pesos), pesoMax: Math.max(...pesos)
+  };
 }
 
 // ---------- Cola de prioridad (montículo binario mínimo) ----------
@@ -104,11 +136,13 @@ class ColaPrioridad {
 
 // ---------- Dijkstra con varias fuentes ----------
 // Equivale a un supernodo unido a todas las fuentes con peso 0.
+// Necesita pesos no negativos (por eso se rechazan longitudes <= 0 en los CSV).
 // Complejidad: O((V + E) log V)
-function dijkstra(fuentes) {
-  const dist = new Array(NUM_NODOS).fill(Infinity);
-  const predecesor = new Array(NUM_NODOS).fill(-1);
-  const visitado = new Array(NUM_NODOS).fill(false);
+function dijkstra(grafo, fuentes) {
+  const n = grafo.numNodos;
+  const dist = new Array(n).fill(Infinity);
+  const predecesor = new Array(n).fill(-1);
+  const visitado = new Array(n).fill(false);
   const pasos = []; // una "foto" por cada cruce que se saca de la cola (para la animación)
   const cola = new ColaPrioridad();
   let inserciones = 0;
@@ -125,8 +159,9 @@ function dijkstra(fuentes) {
     visitado[u] = true;
 
     const actualizados = []; // vecinos cuya distancia mejoró en este paso
-    for (const v of ADYACENCIA[u]) {
-      const nueva = d + peso(u, v);
+    for (const arista of grafo.adyacencia[u]) {
+      const v = arista.v;
+      const nueva = d + arista.peso;
       if (nueva < dist[v]) {
         dist[v] = nueva;
         predecesor[v] = u;
@@ -150,17 +185,19 @@ function dijkstra(fuentes) {
   return { dist: dist, predecesor: predecesor, pasos: pasos, inserciones: inserciones };
 }
 
-// Búsqueda en anchura (BFS): sirve como referencia para probar Dijkstra
-function bfs(origen) {
-  const dist = new Array(NUM_NODOS).fill(Infinity);
+// Búsqueda en anchura (BFS): cuenta calles, sin pesos.
+// Sirve como referencia para probar Dijkstra y para las componentes conexas.
+function bfs(grafo, origen) {
+  const dist = new Array(grafo.numNodos).fill(Infinity);
   dist[origen] = 0;
   const cola = [origen];
-  while (cola.length > 0) {
-    const u = cola.shift();
-    for (const v of ADYACENCIA[u]) {
-      if (dist[v] === Infinity) {
-        dist[v] = dist[u] + 1;
-        cola.push(v);
+  let inicio = 0; // en lugar de shift(), que es lento con muchos nodos
+  while (inicio < cola.length) {
+    const u = cola[inicio++];
+    for (const arista of grafo.adyacencia[u]) {
+      if (dist[arista.v] === Infinity) {
+        dist[arista.v] = dist[u] + 1;
+        cola.push(arista.v);
       }
     }
   }
@@ -168,6 +205,8 @@ function bfs(origen) {
 }
 
 // Proximidad p(e) = 100 * (1 - min(d, D) / D)
-function proximidad(d) {
-  return 100 * (1 - Math.min(d, D_MAX) / D_MAX);
+// D = 8 cuadras en A, B y C; en datos propios D está en metros (2000 por defecto).
+// Si no hay camino (d = infinito) la proximidad es 0.
+function proximidad(d, D) {
+  return 100 * (1 - Math.min(d, D) / D);
 }

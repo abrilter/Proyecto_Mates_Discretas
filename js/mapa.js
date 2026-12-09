@@ -15,11 +15,25 @@ function colorPrioridad(q) {
   return "rgb(255," + verde + ",0)";
 }
 
-// Posición en pixeles de un nodo dentro de un canvas
-function posicion(cv, nodo) {
+// Posición en pixeles de un nodo dentro de un canvas.
+// grafo.lugar ya tiene x, y entre 0 y 1 con la proporción respetada (ver construirGrafo).
+function posicion(cv, grafo, nodo) {
   const margen = cv.width * 0.09;
-  const celda = (cv.width - 2 * margen) / (N - 1);
-  return { x: margen + (nodo % N) * celda, y: margen + Math.floor(nodo / N) * celda };
+  const ancho = cv.width - 2 * margen;
+  return { x: margen + grafo.lugar[nodo].x * ancho, y: margen + grafo.lugar[nodo].y * ancho };
+}
+
+// Tamaños según cuántos nodos hay (con una red grande todo se dibuja más chico)
+function tamanos(grafo) {
+  const n = grafo.numNodos;
+  if (n <= 30) return { calle: 9, nodo: 6, circulo: 16, icono: 30, letra: 16 };
+  if (n <= 100) return { calle: 6, nodo: 4, circulo: 11, icono: 22, letra: 10 };
+  return { calle: 3, nodo: 2, circulo: 4, icono: 14, letra: 0 }; // letra 0 = sin números
+}
+
+// Texto corto de una distancia para dibujarla dentro de un círculo
+function distanciaCorta(d) {
+  return Number.isInteger(d) ? d : Math.round(d);
 }
 
 function linea(ctx, a, b, color, grosor, punteada) {
@@ -125,38 +139,45 @@ function dibujarLeyendas() {
 }
 
 // ---------- Mapa principal ----------
+// seleccionada = id de la calle elegida
 function dibujarMapa(cv, esc, seleccionada) {
   const ctx = cv.getContext("2d");
+  const grafo = esc.grafo;
+  const t = tamanos(grafo);
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
-  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
+  for (const a of grafo.aristas) linea(ctx, posicion(cv, grafo, a.u), posicion(cv, grafo, a.v), "#cccccc", t.calle - 1);
 
   for (const c of esc.calles) {
-    const a = posicion(cv, c.u), b = posicion(cv, c.v);
-    if (c.id === seleccionada) linea(ctx, a, b, "black", 16);
-    linea(ctx, a, b, colorPrioridad(c.Q), 9);
+    const a = posicion(cv, grafo, c.u), b = posicion(cv, grafo, c.v);
+    if (c.id === seleccionada) linea(ctx, a, b, "black", t.calle + 7);
+    linea(ctx, a, b, colorPrioridad(c.Q), t.calle);
   }
 
-  for (let n = 0; n < NUM_NODOS; n++) {
-    const p = posicion(cv, n);
-    circulo(ctx, p.x, p.y, 6, "white");
+  for (let n = 0; n < grafo.numNodos; n++) {
+    const p = posicion(cv, grafo, n);
+    circulo(ctx, p.x, p.y, t.nodo, "white");
   }
 
+  // número de cada calle (sólo si no son demasiadas, si no se encima todo)
   for (const c of esc.calles) {
-    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    if (esc.calles.length > 60 && c.id !== seleccionada) continue;
+    const a = posicion(cv, grafo, c.u), b = posicion(cv, grafo, c.v);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const etiqueta = String(c.id);
+    const ancho = Math.max(22, etiqueta.length * 8 + 6);
     ctx.fillStyle = c.id === seleccionada ? "black" : "white";
-    ctx.fillRect(mx - 11, my - 9, 22, 18);
+    ctx.fillRect(mx - ancho / 2, my - 9, ancho, 18);
     ctx.strokeStyle = "black";
     ctx.lineWidth = 1;
-    ctx.strokeRect(mx - 11, my - 9, 22, 18);
-    texto(ctx, c.id, mx, my, c.id === seleccionada ? "white" : "black", 12);
+    ctx.strokeRect(mx - ancho / 2, my - 9, ancho, 18);
+    texto(ctx, etiqueta, mx, my, c.id === seleccionada ? "white" : "black", 12);
   }
 
-  for (const letra in esc.servicios) {
-    const p = posicion(cv, esc.servicios[letra]);
-    dibujarIcono(ctx, letra, p.x, p.y, 30);
+  for (const s of esc.servicios) {
+    const p = posicion(cv, grafo, s.nodo);
+    dibujarIcono(ctx, s.tipo, p.x, p.y, t.icono);
   }
 }
 
@@ -168,52 +189,55 @@ function dibujarMapa(cv, esc, seleccionada) {
 //   - sin distancia: todavía no se alcanza (?)
 function dibujarDijkstra(cv, esc, foto, resaltados) {
   const ctx = cv.getContext("2d");
+  const grafo = esc.grafo;
+  const t = tamanos(grafo);
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
-  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
+  for (const a of grafo.aristas) linea(ctx, posicion(cv, grafo, a.u), posicion(cv, grafo, a.v), "#cccccc", t.calle - 1);
 
   // bosque de caminos mínimos: cada cruce se une con el cruce del que llegó
-  for (let v = 0; v < NUM_NODOS; v++) {
+  for (let v = 0; v < grafo.numNodos; v++) {
     const p = foto.predecesor[v];
     if (p === -1) continue;
-    if (foto.visitado[v]) linea(ctx, posicion(cv, p), posicion(cv, v), "#3399ff", 5);
-    else linea(ctx, posicion(cv, p), posicion(cv, v), "#fd7e14", 3, true); // camino provisional
+    if (foto.visitado[v]) linea(ctx, posicion(cv, grafo, p), posicion(cv, grafo, v), "#3399ff", Math.max(2, t.calle - 4));
+    else linea(ctx, posicion(cv, grafo, p), posicion(cv, grafo, v), "#fd7e14", 2, true); // camino provisional
   }
 
-  for (let n = 0; n < NUM_NODOS; n++) {
-    const p = posicion(cv, n);
-    if (resaltados.includes(n)) {
-      circulo(ctx, p.x, p.y, 16, "yellow");
-      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
-    } else if (foto.visitado[n]) {
-      circulo(ctx, p.x, p.y, 16, "#bbddff");
-      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
-    } else if (foto.dist[n] < Infinity) {
-      circulo(ctx, p.x, p.y, 16, "#ffd8a8");
-      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
+  for (let n = 0; n < grafo.numNodos; n++) {
+    const p = posicion(cv, grafo, n);
+    let relleno = "white";
+    if (resaltados.includes(n)) relleno = "yellow";
+    else if (foto.visitado[n]) relleno = "#bbddff";
+    else if (foto.dist[n] < Infinity) relleno = "#ffd8a8";
+    circulo(ctx, p.x, p.y, t.circulo, relleno);
+    if (t.letra === 0) continue;
+    if (foto.dist[n] < Infinity) {
+      const etiqueta = String(distanciaCorta(foto.dist[n]));
+      const tam = etiqueta.length >= 4 ? t.letra * 0.7 : etiqueta.length === 3 ? t.letra * 0.85 : t.letra;
+      texto(ctx, etiqueta, p.x, p.y, "black", tam);
     } else {
-      circulo(ctx, p.x, p.y, 16, "white");
-      texto(ctx, "?", p.x, p.y, "#555", 14);
+      texto(ctx, "?", p.x, p.y, "#555", t.letra - 2);
     }
   }
 
-  for (const letra in esc.servicios) {
-    const p = posicion(cv, esc.servicios[letra]);
-    dibujarIcono(ctx, letra, p.x, p.y, 32);
+  for (const s of esc.servicios) {
+    const p = posicion(cv, grafo, s.nodo);
+    dibujarIcono(ctx, s.tipo, p.x, p.y, t.icono + 2);
   }
 }
 
-// ---------- Diagrama pequeño de un escenario ----------
+// ---------- Diagrama pequeño de un escenario (A, B o C) ----------
 function dibujarMini(cv, esc) {
   const ctx = cv.getContext("2d");
+  const grafo = esc.grafo;
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
-  for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#dddddd", 3);
+  for (const a of grafo.aristas) linea(ctx, posicion(cv, grafo, a.u), posicion(cv, grafo, a.v), "#dddddd", 3);
 
   for (const c of esc.calles) {
-    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    const a = posicion(cv, grafo, c.u), b = posicion(cv, grafo, c.v);
     // en B se marcan en azul las calles con más tráfico
     if (esc.escenario === "B" && CALLES_ESCENARIO_B.includes(c.id)) linea(ctx, a, b, "#0d6efd", 10);
     linea(ctx, a, b, colorPrioridad(c.Q), 4);
@@ -221,8 +245,9 @@ function dibujarMini(cv, esc) {
 
   // en C se dibuja dónde estaba el hospital y una flecha a donde se movió
   if (esc.escenario === "C") {
-    const antes = posicion(cv, SERVICIOS_BASE.H);
-    const ahora = posicion(cv, esc.servicios.H);
+    const hospital = esc.servicios.find(function (s) { return s.tipo === "H"; });
+    const antes = posicion(cv, grafo, SERVICIOS_BASE.H);
+    const ahora = posicion(cv, grafo, hospital.nodo);
     ctx.strokeStyle = "red";
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(antes.x - 9, antes.y - 9, 18, 18);
@@ -230,9 +255,9 @@ function dibujarMini(cv, esc) {
     flecha(ctx, { x: antes.x + 14, y: antes.y - 14 }, { x: ahora.x - 14, y: ahora.y - 14 }, "red");
   }
 
-  for (const letra in esc.servicios) {
-    const p = posicion(cv, esc.servicios[letra]);
-    dibujarIcono(ctx, letra, p.x, p.y, 18);
+  for (const s of esc.servicios) {
+    const p = posicion(cv, grafo, s.nodo);
+    dibujarIcono(ctx, s.tipo, p.x, p.y, 18);
   }
 }
 
@@ -268,7 +293,7 @@ function calleEnClic(cv, evento, esc) {
   // así que en pixeles del canvas la tolerancia crece con la escala)
   let menorDistancia = 20 * Math.max(1, escala);
   for (const c of esc.calles) {
-    const a = posicion(cv, c.u), b = posicion(cv, c.v);
+    const a = posicion(cv, esc.grafo, c.u), b = posicion(cv, esc.grafo, c.v);
     // distancia de un punto a un segmento
     const dx = b.x - a.x, dy = b.y - a.y;
     const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));

@@ -63,9 +63,12 @@ function graficarSalida(id, inferencia, Q) {
   });
 }
 
-// Barras con la Q de cada calle
+// Máximo de calles que caben en una gráfica de barras sin que se encimen
+const MAX_BARRAS = 30;
+
+// Barras con la Q de cada calle (si son muchas, sólo las más urgentes)
 function graficarQ(esc) {
-  const ranking = esc.ranking;
+  const ranking = esc.ranking.slice(0, MAX_BARRAS);
   crearGrafica("graficaQ", {
     type: "bar",
     data: {
@@ -88,8 +91,9 @@ function graficarQ(esc) {
 }
 
 // Cuántos lugares sube o baja cada calle con el modelo, comparado con usar sólo la severidad
+// (si son muchas, sólo las más urgentes)
 function graficarLugares(esc) {
-  const calles = [...esc.calles].sort(function (a, b) { return a.id - b.id; });
+  const calles = esc.ranking.slice(0, MAX_BARRAS).sort(function (a, b) { return compararIds(a.id, b.id); });
   const cambios = calles.map(function (c) { return c.lugarBase - c.lugar; }); // positivo = sube
   crearGrafica("graficaRanking", {
     type: "bar",

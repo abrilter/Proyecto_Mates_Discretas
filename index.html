@@ -74,7 +74,114 @@
         </div>
         <button class="btn btn-success btn-lg">Probar un caso →</button>
       </div>
+      <div class="caso-card datos-card d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3" id="tarjetaDatos">
+        <div>
+          <h3 class="h5 mb-1">Usar mis propios datos</h3>
+          <p class="small mb-0">Carga tu red en dos archivos CSV (por ejemplo, datos abiertos del gobierno) y mira qué calles salen más urgentes.</p>
+        </div>
+        <button class="btn btn-dark btn-lg">Cargar mis datos →</button>
+      </div>
     </div>
+
+    <!-- ===================== USAR MIS PROPIOS DATOS ===================== -->
+    <div id="vistaDatos" style="display: none;">
+
+      <div class="barra-escenario bg-dark d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 mb-0">Usar mis propios datos</h2>
+        <button id="btnVolverDatos" class="btn btn-light">← Volver al inicio</button>
+      </div>
+
+      <div class="contenido-pestana border-top">
+        <p class="mb-2">Carga dos archivos CSV: uno con los cruces (nodos) y otro con las calles. Las calles que tengan
+          severidad se priorizan; las que la tengan vacía están en buen estado y sólo sirven para calcular distancias.</p>
+
+        <details class="small mb-3">
+          <summary><b>¿Qué formato deben tener los archivos?</b></summary>
+          <div class="row g-3 mt-1">
+            <div class="col-md-6">
+              <b>nodos.csv</b>: <code>id, x, y, servicio</code>
+              <ul class="mb-1">
+                <li><code>x, y</code>: coordenadas (metros, o longitud y latitud). <code>y</code> crece hacia el norte.</li>
+                <li><code>servicio</code>: vacío, <code>hospital</code>, <code>escuela</code> o <code>centro</code>.</li>
+              </ul>
+<pre class="ejemplo-csv">id,x,y,servicio
+0,0,400,hospital
+1,100,400,
+12,200,200,escuela</pre>
+            </div>
+            <div class="col-md-6">
+              <b>calles.csv</b>: <code>id, u, v, longitud_m, severidad, flujo, costo</code>
+              <ul class="mb-1">
+                <li><code>u, v</code>: ids de los dos cruces que une (deben existir en nodos.csv).</li>
+                <li><code>longitud_m</code>: mayor que 0 (es el peso para Dijkstra).</li>
+                <li><code>severidad, flujo</code>: en la escala que tengas (abajo la indicas). Vacíos = calle en buen estado.</li>
+                <li><code>costo</code>: opcional; se muestra pero no entra al modelo.</li>
+              </ul>
+<pre class="ejemplo-csv">id,u,v,longitud_m,severidad,flujo,costo
+1,0,1,100,5.3,226,2
+21,0,5,100,,,</pre>
+            </div>
+          </div>
+          <p class="mb-0">Se acepta coma o punto y coma como separador. No se aceptan comas dentro de comillas.
+            Guarda los archivos en UTF-8 para que se lean bien los acentos.</p>
+        </details>
+
+        <div class="row g-4">
+          <div class="col-md-6">
+            <h3 class="h6">1. Archivos</h3>
+            <label for="archivoNodos" class="form-label mb-1">nodos.csv</label>
+            <input type="file" class="form-control mb-2" id="archivoNodos" accept=".csv,text/csv,text/plain">
+            <label for="archivoCalles" class="form-label mb-1">calles.csv</label>
+            <input type="file" class="form-control" id="archivoCalles" accept=".csv,text/csv,text/plain">
+            <button type="button" id="btnEjemplo" class="btn btn-outline-secondary btn-sm mt-2">Cargar el ejemplo 5 × 5 (carpeta ejemplos/)</button>
+            <div id="estadoArchivos" class="small text-muted mt-2"></div>
+          </div>
+
+          <div class="col-md-6">
+            <h3 class="h6">2. Escalas de tus datos</h3>
+            <div class="row g-2 align-items-end small">
+              <div class="col-12"><b>Severidad</b> (se convierte a 0–10)</div>
+              <div class="col-4"><label for="sevMin" class="form-label mb-0">mínimo</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="sevMin" value="0"></div>
+              <div class="col-4"><label for="sevMax" class="form-label mb-0">máximo</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="sevMax" value="10"></div>
+
+              <div class="col-12 mt-2"><b>Flujo</b> (se convierte a 0–1000)</div>
+              <div class="col-4"><label for="flujoMin" class="form-label mb-0">mínimo</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="flujoMin" value="0"></div>
+              <div class="col-4"><label for="flujoMax" class="form-label mb-0">máximo</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="flujoMax" value="1000"></div>
+              <div class="col-4"><label for="flujoUnidad" class="form-label mb-0">unidad</label>
+                <input type="text" class="form-control form-control-sm" id="flujoUnidad" value="veh/h"></div>
+
+              <div class="col-12">
+                <button type="button" id="btnMinMax" class="btn btn-outline-primary btn-sm mt-1">Usar el mínimo y el máximo de mis datos</button>
+              </div>
+
+              <div class="col-12 mt-2"><b>Proximidad</b>: p = 100(1 − min(d, D)/D)</div>
+              <div class="col-6"><label for="distanciaD" class="form-label mb-0">D (metros)</label>
+                <input type="number" step="any" min="1" class="form-control form-control-sm" id="distanciaD" value="2000"></div>
+              <div class="col-12 text-muted">A más de D metros de un servicio, la proximidad es 0.</div>
+
+              <div class="col-12 mt-2 form-check ms-1">
+                <input type="checkbox" class="form-check-input" id="lonLat">
+                <label class="form-check-label" for="lonLat">x, y son longitud y latitud (para dibujar el mapa sin estirarlo)</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="mensajesDatos" class="mt-3" aria-live="polite"></div>
+
+        <h3 class="h6 mt-3">3. Vista previa (valores originales → convertidos)</h3>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered small" id="tablaPrevia"></table>
+        </div>
+        <div class="text-end">
+          <button id="btnUsarDatos" class="btn btn-dark btn-lg" disabled>Continuar con mis datos →</button>
+        </div>
+      </div>
+    </div> <!-- fin vistaDatos -->
 
     <!-- ===================== PASO 2: Explorar ===================== -->
     <div id="vistaExplorar" style="display: none;">
@@ -200,6 +307,11 @@
               <input type="radio" class="btn-check" name="modoDijkstra" id="modoReal" value="real">
               <label class="btn btn-outline-primary btn-sm" for="modoReal">Orden real (cola de prioridad)</label>
             </div>
+            <div class="input-group input-group-sm mb-2" id="grupoAncho" style="max-width: 300px; display: none;">
+              <label class="input-group-text" for="anchoRango">Ancho de cada paso</label>
+              <input type="number" class="form-control" id="anchoRango" min="1" step="any" value="100">
+              <span class="input-group-text">m</span>
+            </div>
             <p id="textoModoDijkstra"></p>
             <div class="d-flex gap-2 mb-3">
               <button id="btnAnterior" class="btn btn-secondary">◀ Anterior</button>
@@ -239,8 +351,10 @@
           </div>
           <div class="col-lg-6">
             <h3 class="h6">¿Cuánto cambia la prioridad en B y C respecto a A?</h3>
-            <div class="grafica"><canvas id="graficaEscenarios" height="260" role="img"
+            <div class="grafica" id="graficaEscenariosCaja"><canvas id="graficaEscenarios" height="260" role="img"
               aria-label="Barras con el cambio de prioridad de las calles que cambian en los escenarios B y C"></canvas></div>
+            <p class="small text-muted" id="notaEscenarios" style="display: none;">
+              Esta comparación sólo aplica a la red de 5 × 5 (escenarios A, B y C).</p>
           </div>
           <div class="col-lg-6">
             <h3 class="h6">¿Cómo entiende el modelo cada variable? (funciones de pertenencia)</h3>
@@ -312,11 +426,14 @@
   <script src="js/datos.js"></script>
   <script src="js/grafo.js"></script>
   <script src="js/difuso.js"></script>
+  <script src="js/csv.js"></script>
   <script src="js/modelo.js"></script>
   <script src="js/mapa.js"></script>
   <script src="js/graficas.js"></script>
+  <script src="ejemplos/ejemplo.js"></script>
   <script src="js/pruebas.js"></script>
   <script src="js/app.js"></script>
   <script src="js/caso.js"></script>
+  <script src="js/datos-propios.js"></script>
 </body>
 </html>

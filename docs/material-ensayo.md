@@ -52,7 +52,7 @@ predecesores forman un bosque de 3 árboles de caminos mínimos con 22 aristas.
 
 ## 5. Pruebas
 
-16 pruebas automáticas (`js/pruebas.js`), todas correctas (captura `09-pruebas-automaticas.png`).
+24 pruebas automáticas (`js/pruebas.js`), todas correctas (captura `09-pruebas-automaticas.png`).
 Pruebas de sensibilidad con los escenarios:
 
 | Escenario | Cambio | Resultado |
@@ -64,17 +64,41 @@ Pruebas de sensibilidad con los escenarios:
 Casos extremos ("Prueba tu caso"): (0, 0, 8 cuadras) → Q = 12.9; (10, 1000, 0) → Q = 88.6;
 (9, 80, 6) → Q = 40.0, baja 11 lugares respecto a la severidad.
 
+Pruebas con datos propios (CSV):
+- `ejemplos/nodos.csv` + `ejemplos/calles.csv` (calles de 100 m, D = 800 m) dan **exactamente**
+  la misma Q (comparación con ===) y el mismo orden que el escenario A: la generalización no cambia el modelo.
+- Una calle con un nodo inexistente, una longitud negativa o una severidad no numérica se rechazan
+  con su mensaje (captura `14-mis-datos-errores.png`, archivos en `ejemplos/errores/`).
+- Triángulo 0–1 (1000 m), 0–2 (100 m), 2–1 (100 m): Dijkstra da d(1) = 200 m pasando por 2,
+  mientras que BFS da 1 calle. Con pesos distintos Dijkstra y BFS ya no coinciden.
+- Red desconectada (`ejemplos/lonlat/`): la calle C47 queda sin camino a un servicio, con p = 0,
+  y la página lo avisa.
+
+## 5 bis. Generalización a datos propios
+
+- `construirGrafo(nodos, aristas)` arma la lista de adyacencia de cualquier red con w(e) = longitud_m;
+  la cuadrícula es un caso particular (`construirCuadricula`, w = 1).
+- Dijkstra necesita pesos no negativos: por eso se rechazan longitudes ≤ 0.
+- Normalización lineal: s' = 10(s − mín)/(máx − mín), f' = 1000(f − mín)/(máx − mín), recortadas.
+- Proximidad en metros: p = 100(1 − min(d, D)/D), D = 2000 m por defecto.
+- Componentes conexas con BFS; las calles en una componente sin servicios tienen d = ∞ y p = 0.
+- En la red de `ejemplos/lonlat/` (33 cruces, 48 calles, 2 componentes) hubo 34 inserciones al
+  montículo y 4 entradas viejas descartadas: con pesos distintos sí aparecen, a diferencia de la cuadrícula.
+
 ## 6. Capturas
 
 En `docs/capturas/`:
 01 paso 1 · 02 escenario B (nota de calles 12 y 13) · 03 cálculo de la calle 16 con tabla de reglas ·
 04 Dijkstra por distancias · 05 Dijkstra con cola de prioridad · 06 gráficas (escenario C) ·
-07 mapa del escenario A · 08 Prueba tu caso · 09 pruebas automáticas · 10 vista en celular.
+07 mapa del escenario A · 08 Prueba tu caso · 09 pruebas automáticas · 10 vista en celular ·
+11 carga del ejemplo CSV · 12 vista previa con escalas (lon/lat, severidad 1–5, veh/día) ·
+13 mapa con datos propios · 14 mensajes de validación · 15 Dijkstra por rangos de metros.
 
 ## 7. En qué casos funciona y en cuáles no
 
-**Funciona:** cualquier red en forma de cuadrícula, cualquier número de servicios, cualquier
-valor de severidad (0–10), flujo (0–1000) y distancia; siempre se activa al menos una regla.
+**Funciona:** cualquier red vial dada como nodos y calles (CSV), con longitudes positivas, cualquier
+número de servicios y cualquier escala de severidad y flujo (se normaliza linealmente); redes
+desconectadas (con aviso); siempre se activa al menos una regla.
 
 **No funciona bien:**
 - Q sólo va de 12.9 a 88.6 (centroides de "baja" y "crítica"), no de 0 a 100.
@@ -86,3 +110,7 @@ valor de severidad (0–10), flujo (0–1000) y distancia; siempre se activa al 
 - Pesos iguales a 1: Dijkstra da lo mismo que BFS. Con longitudes reales sí hace falta Dijkstra.
 - Datos sintéticos; funciones de pertenencia y reglas elegidas a criterio, no calibradas con expertos.
 - Si dos casos empatan, se desempata por número de calle (o el caso nuevo va antes).
+- Con datos propios: el lector no acepta comas dentro de comillas; la normalización lineal supone que
+  la escala es lineal (no sirve igual para escalas logarítmicas); el costo no entra al modelo; el
+  mapeo de lon/lat es una proyección simple (sirve para una ciudad, no para regiones muy grandes);
+  B y C sólo se aplican a la cuadrícula.

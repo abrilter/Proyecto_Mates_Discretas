@@ -303,6 +303,21 @@ body {
   background-color: rgba(255, 255, 255, 0.6);
 }
 
+/* ---------- Usar mis propios datos ---------- */
+.datos-card:hover {
+  border-color: #212529;
+  background-color: #f4f4f5;
+}
+
+.ejemplo-csv {
+  background-color: #f1f3f5;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
 /* ---------- Panel de pruebas ---------- */
 .panel-pruebas summary {
   cursor: pointer;

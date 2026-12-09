@@ -12,13 +12,16 @@ function ejecutarPruebas() {
     console.log((condicion ? "OK    " : "FALLA ") + nombre);
   }
 
+  const G = CUADRICULA;
+  const n = G.numNodos;
+
   // ---------- Grafo ----------
-  probar("El grafo tiene 25 nodos y 40 aristas", NUM_NODOS === 25 && ARISTAS.length === 40);
+  probar("El grafo tiene 25 nodos y 40 aristas", n === 25 && G.aristas.length === 40);
 
-  probar("El grafo es conexo", bfs(0).every(function (d) { return d < Infinity; }));
+  probar("El grafo es conexo", bfs(G, 0).every(function (d) { return d < Infinity; }));
 
-  const info = datosGrafo();
-  probar("La suma de los grados es 2|E| = 80 (lema del apretón de manos)", info.sumaGrados === 2 * ARISTAS.length);
+  const info = datosGrafo(G);
+  probar("La suma de los grados es 2|E| = 80 (lema del apretón de manos)", info.sumaGrados === 2 * G.aristas.length);
 
   probar("El diámetro de la cuadrícula es D = 8", info.diametro === D_MAX);
 
@@ -28,11 +31,11 @@ function ejecutarPruebas() {
   let cero = true;
   let manhattan = true;
   const tabla = [];
-  for (let u = 0; u < NUM_NODOS; u++) tabla.push(dijkstra([u]).dist);
-  for (let u = 0; u < NUM_NODOS; u++) {
-    const ref = bfs(u);
+  for (let u = 0; u < n; u++) tabla.push(dijkstra(G, [u]).dist);
+  for (let u = 0; u < n; u++) {
+    const ref = bfs(G, u);
     if (tabla[u][u] !== 0) cero = false;
-    for (let v = 0; v < NUM_NODOS; v++) {
+    for (let v = 0; v < n; v++) {
       if (tabla[u][v] !== ref[v]) iguales = false;
       if (tabla[u][v] !== tabla[v][u]) simetricas = false;
       const filas = Math.abs(Math.floor(u / N) - Math.floor(v / N));
@@ -46,16 +49,26 @@ function ejecutarPruebas() {
   probar("La distancia es |Δfila| + |Δcolumna| (distancia Manhattan)", manhattan);
 
   // Dijkstra saca cada cruce una vez y en orden de distancia no decreciente
-  const pasos = dijkstra(Object.values(SERVICIOS_BASE)).pasos;
-  let enOrden = pasos.length === NUM_NODOS;
+  const pasos = dijkstra(G, Object.values(SERVICIOS_BASE)).pasos;
+  let enOrden = pasos.length === n;
   for (let i = 1; i < pasos.length; i++) {
     if (pasos[i].distancia < pasos[i - 1].distancia) enOrden = false;
   }
   probar("Dijkstra saca los 25 cruces una vez, de menor a mayor distancia", enOrden);
 
+  // Con pesos distintos Dijkstra y BFS ya no coinciden:
+  // triángulo 0-1 (1000 m), 0-2 (100 m), 2-1 (100 m): a 1 se llega mejor por 2
+  const triangulo = construirGrafo(
+    [{ id: 0, x: 0, y: 0 }, { id: 1, x: 1, y: 0 }, { id: 2, x: 0, y: 1 }],
+    [{ u: 0, v: 1, peso: 1000 }, { u: 0, v: 2, peso: 100 }, { u: 2, v: 1, peso: 100 }]
+  );
+  const dt = dijkstra(triangulo, [0]);
+  probar("Con pesos, Dijkstra toma el camino más corto en metros (200 m por 2) y no el de menos calles",
+    dt.dist[1] === 200 && dt.predecesor[1] === 2 && bfs(triangulo, 0)[1] === 1);
+
   // ---------- Proximidad ----------
   probar("Proximidad: p(0) = 100, p(4) = 50, p(8) = 0 y p(12) = 0 (tope D = 8)",
-    proximidad(0) === 100 && proximidad(4) === 50 && proximidad(8) === 0 && proximidad(12) === 0);
+    proximidad(0, 8) === 100 && proximidad(4, 8) === 50 && proximidad(8, 8) === 0 && proximidad(12, 8) === 0);
 
   // ---------- Sistema difuso ----------
   // cada combinación de niveles cae en exactamente una regla
@@ -110,6 +123,55 @@ function ejecutarPruebas() {
     if (c.d === A.calles[i].d && c.Q !== A.calles[i].Q) cBien = false;
   });
   probar("Escenario C: sólo cambian las calles cuya distancia al servicio cambió", cBien);
+
+  // ---------- Datos propios (CSV) ----------
+  const ESCALAS_EJEMPLO = { sevMin: 0, sevMax: 10, flujoMin: 0, flujoMax: 1000, D: 800, lonLat: false };
+  const ej = validarDatos(EJEMPLO_NODOS_CSV, EJEMPLO_CALLES_CSV);
+  let mismoQ = ej.errores.length === 0;
+  let mismoOrden = false;
+  if (mismoQ) {
+    const M = evaluarRed(redDesdeDatos(ej, ESCALAS_EJEMPLO));
+    mismoQ = M.calles.length === A.calles.length && A.calles.every(function (a) {
+      const m = M.calles.find(function (c) { return c.id === a.id; });
+      return m !== undefined && m.Q === a.Q && m.d === a.d * 100;
+    });
+    mismoOrden = M.ranking.map(function (c) { return c.id; }).join() === A.ranking.map(function (c) { return c.id; }).join();
+  }
+  probar("Los CSV de ejemplo (calles de 100 m, D = 800 m) dan exactamente la misma Q que el escenario A en las 20 calles", mismoQ);
+  probar("Los CSV de ejemplo dan el mismo orden de reparación que el escenario A", mismoOrden);
+
+  // una calle con un nodo que no existe se rechaza
+  const callesMalas = EJEMPLO_CALLES_CSV + "99,3,777,100,5,500,1\n";
+  const malo = validarDatos(EJEMPLO_NODOS_CSV, callesMalas);
+  probar("Se rechaza una calle cuyo nodo v = 777 no existe",
+    malo.errores.some(function (m) { return m.includes("777") && m.includes("no existe"); }));
+
+  // longitud negativa y texto en un número
+  const malo2 = validarDatos(EJEMPLO_NODOS_CSV, EJEMPLO_CALLES_CSV + "98,3,4,-50,5,500,1\n97,3,4,100,cinco,500,1\n");
+  probar("Se rechazan una longitud negativa y una severidad que no es número",
+    malo2.errores.some(function (m) { return m.includes("longitud_m"); }) &&
+    malo2.errores.some(function (m) { return m.includes("severidad no es un número"); }));
+
+  // columnas en otro orden, punto y coma, saltos de línea de Windows y BOM
+  const nodosRaros = "﻿Servicio;Y;X;ID\r\nhospital;0;0;a\r\n;0;100;b\r\n";
+  const callesRaras = "costo;flujo;severidad;longitud_m;v;u;id\r\n;500;5;100;b;a;c1\r\n\r\n";
+  const raro = validarDatos(nodosRaros, callesRaras);
+  probar("El lector de CSV acepta columnas en otro orden, punto y coma, saltos de Windows y BOM",
+    raro.errores.length === 0 && raro.nodos.length === 2 && raro.calles.length === 1 && raro.calles[0].u === 0 &&
+    raro.nodos[0].servicio === "H");
+
+  // red desconectada: la calle de la otra componente queda sin camino y con proximidad 0
+  const nodosSeparados = "id,x,y,servicio\n1,0,0,hospital\n2,100,0,\n3,500,0,\n4,600,0,\n";
+  const callesSeparadas = "id,u,v,longitud_m,severidad,flujo,costo\nA,1,2,100,5,500,\nB,3,4,100,5,500,\n";
+  const sep = evaluarRed(redDesdeDatos(validarDatos(nodosSeparados, callesSeparadas), ESCALAS_EJEMPLO));
+  const calleB = sep.calles.find(function (c) { return c.id === "B"; });
+  probar("En una red desconectada, la calle sin camino a un servicio queda marcada y con proximidad 0",
+    calleB.sinCamino && calleB.p === 0 && datosGrafo(sep.grafo).componentes === 2);
+
+  // normalización lineal
+  probar("Normalización lineal: severidad 1–5 → 0–10 (1 → 0, 3 → 5, 5 → 10) y se recorta fuera de la escala",
+    escalarLineal(1, 1, 5, 10) === 0 && escalarLineal(3, 1, 5, 10) === 5 && escalarLineal(5, 1, 5, 10) === 10 &&
+    escalarLineal(7, 1, 5, 10) === 10);
 
   return resultados;
 }
