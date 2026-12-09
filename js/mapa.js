@@ -261,6 +261,28 @@ function dibujarMini(cv, esc) {
   }
 }
 
+// ---------- Red de ejemplo de la introducción ----------
+// Toda la cuadrícula en gris, las calles dañadas en rojo y los servicios
+function dibujarRedEjemplo(cv, esc) {
+  const ctx = cv.getContext("2d");
+  const grafo = esc.grafo;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  for (const a of grafo.aristas) linea(ctx, posicion(cv, grafo, a.u), posicion(cv, grafo, a.v), "#cccccc", 4);
+  for (const c of esc.calles) linea(ctx, posicion(cv, grafo, c.u), posicion(cv, grafo, c.v), "red", 4);
+
+  for (let n = 0; n < grafo.numNodos; n++) {
+    const p = posicion(cv, grafo, n);
+    circulo(ctx, p.x, p.y, 3.5, "white");
+  }
+
+  for (const s of esc.servicios) {
+    const p = posicion(cv, grafo, s.nodo);
+    dibujarIcono(ctx, s.tipo, p.x, p.y, 22);
+  }
+}
+
 function flecha(ctx, a, b, color) {
   // línea curva hacia arriba
   const cx = (a.x + b.x) / 2, cy = a.y - 18;

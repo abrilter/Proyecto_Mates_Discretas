@@ -228,17 +228,61 @@ function anchoRedondo(x) {
 }
 
 function mostrarSoloVista(id) {
-  for (const v of ["vistaEscenario", "vistaExplorar", "vistaCaso", "vistaDatos"]) {
+  for (const v of ["vistaInicio", "vistaEscenario", "vistaExplorar", "vistaCaso", "vistaDatos"]) {
     document.getElementById(v).style.display = v === id ? "block" : "none";
   }
 }
 
-// Pasar al paso 2
+// =====================================================
+// Indicador de pasos: 1 Introducción, 2 Elegir escenario, 3 Explorar (o Probar un caso)
+// =====================================================
+const pasosVisitados = { 1: true, 2: false, 3: false };
+let vistaPaso3 = "explorar"; // "explorar" o "caso": a cuál regresa el paso 3
+
+function marcarPaso(n) {
+  pasosVisitados[n] = true;
+  for (let i = 1; i <= 3; i++) {
+    const boton = document.getElementById("indicador" + i);
+    const actual = i === n;
+    boton.classList.toggle("actual", actual);
+    // sólo se puede dar clic en los pasos ya visitados (y no en el actual)
+    boton.classList.toggle("visitado", pasosVisitados[i] && !actual);
+    boton.disabled = actual || !pasosVisitados[i];
+    if (actual) boton.setAttribute("aria-current", "step");
+    else boton.removeAttribute("aria-current");
+  }
+  document.getElementById("textoPaso3").textContent = vistaPaso3 === "caso" ? "Probar un caso" : "Explorar resultados";
+}
+
+function irAPaso(n) {
+  if (n === 1) irAInicio();
+  if (n === 2) irAEscenarios();
+  if (n === 3) {
+    if (vistaPaso3 === "caso") irACaso();
+    else irAExplorar();
+  }
+}
+
+// Paso 1: introducción
+function irAInicio() {
+  mostrarSoloVista("vistaInicio");
+  marcarPaso(1);
+  window.scrollTo(0, 0);
+}
+
+// Paso 2: elegir escenario (desde cualquier vista)
+function irAEscenarios() {
+  mostrarSoloVista("vistaEscenario");
+  if (escenarioActual === "M") seleccionarEscenario("A"); // los datos propios se eligen desde su vista
+  marcarPaso(2);
+  window.scrollTo(0, 0);
+}
+
+// Paso 3: explorar resultados
 function irAExplorar() {
   mostrarSoloVista("vistaExplorar");
-  document.getElementById("pasosWizard").style.display = "";
-  document.getElementById("indicador1").classList.remove("actual");
-  document.getElementById("indicador2").classList.add("actual");
+  vistaPaso3 = "explorar";
+  marcarPaso(3);
   document.getElementById("tituloEscenario").textContent = INFO_ESCENARIOS[escenarioActual].nombre;
   document.getElementById("grupoAncho").style.display = estado.unidad === "m" ? "" : "none";
   mostrarDescEscenario();
@@ -246,28 +290,25 @@ function irAExplorar() {
   window.scrollTo(0, 0);
 }
 
-// Ir a "Prueba tu propio caso" (no depende del escenario, así que se oculta el indicador de pasos)
+// Ir a "Prueba tu propio caso" (no depende del escenario; en el indicador es el paso 3)
 function irACaso() {
   mostrarSoloVista("vistaCaso");
-  document.getElementById("pasosWizard").style.display = "none";
+  vistaPaso3 = "caso";
+  marcarPaso(3);
   pintarCaso(); // está en caso.js
   window.scrollTo(0, 0);
 }
 
-// Ir a "Usar mis propios datos" (sigue siendo el paso 1: elegir los datos)
+// Ir a "Usar mis propios datos" (sigue siendo el paso 2: elegir los datos)
 function irADatos() {
   mostrarSoloVista("vistaDatos");
+  marcarPaso(2);
   window.scrollTo(0, 0);
 }
 
-// Regresar al paso 1 (desde cualquier vista)
+// Regresar a elegir escenario (lo usan los botones "Volver")
 function volverAEscenarios() {
-  mostrarSoloVista("vistaEscenario");
-  if (escenarioActual === "M") seleccionarEscenario("A"); // los datos propios se eligen desde su vista
-  document.getElementById("pasosWizard").style.display = "";
-  document.getElementById("indicador2").classList.remove("actual");
-  document.getElementById("indicador1").classList.add("actual");
-  window.scrollTo(0, 0);
+  irAEscenarios();
 }
 
 // =====================================================
@@ -681,6 +722,15 @@ document.querySelectorAll(".escenario-card").forEach(function (t) {
   });
 });
 
+document.getElementById("btnComenzar").addEventListener("click", irAEscenarios);
+document.getElementById("lnkIntro").addEventListener("click", function (e) {
+  e.preventDefault();
+  irAInicio();
+});
+document.querySelectorAll("#pasosWizard .paso-wizard").forEach(function (b) {
+  b.addEventListener("click", function () { irAPaso(parseInt(b.dataset.paso)); });
+});
+
 document.getElementById("btnContinuar").addEventListener("click", irAExplorar);
 document.getElementById("btnCambiar").addEventListener("click", volverAEscenarios);
 document.getElementById("tarjetaCaso").addEventListener("click", irACaso);
@@ -761,8 +811,9 @@ dibujarMini(document.getElementById("miniA"), ESC.A);
 dibujarMini(document.getElementById("miniB"), ESC.B);
 dibujarMini(document.getElementById("miniC"), ESC.C);
 dibujarLeyendas();
+dibujarRedEjemplo(document.getElementById("redEjemplo"), ESC.A);
 seleccionarEscenario("A");
-document.getElementById("indicador1").classList.add("actual");
+marcarPaso(1);
 document.getElementById("rangoMin").textContent = "Q = " + centroideEtiqueta("baja").toFixed(1);
 document.getElementById("rangoMax").textContent = "Q = " + centroideEtiqueta("critica").toFixed(1);
 

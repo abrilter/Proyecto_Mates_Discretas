@@ -15,23 +15,143 @@
 
   <div class="container mt-4 mb-5">
 
-    <h1 class="h2">Priorización de reparación de vialidades</h1>
-    <p class="text-muted">
-      ¿Qué calle dañada se debe reparar primero? El programa le da a cada calle una prioridad Q (escala de 0 a 100)
-      según qué tan dañada está (severidad), cuánto tráfico tiene (flujo) y qué tan cerca está de un hospital, escuela
-      o centro (proximidad).
-    </p>
-
     <!-- Indicador de pasos -->
-    <div class="pasos-wizard mb-4" id="pasosWizard">
-      <div class="paso-wizard" id="indicador1"><span class="circulo-paso">1</span> Elegir escenario</div>
+    <!-- Los pasos ya visitados se pueden usar para regresar -->
+    <nav class="pasos-wizard mb-4" id="pasosWizard" aria-label="Pasos">
+      <button type="button" class="paso-wizard" id="indicador1" data-paso="1"><span class="circulo-paso">1</span> Introducción</button>
       <div class="linea-paso"></div>
-      <div class="paso-wizard" id="indicador2"><span class="circulo-paso">2</span> Explorar resultados</div>
-    </div>
+      <button type="button" class="paso-wizard" id="indicador2" data-paso="2"><span class="circulo-paso">2</span> Elegir escenario</button>
+      <div class="linea-paso"></div>
+      <button type="button" class="paso-wizard" id="indicador3" data-paso="3"><span class="circulo-paso">3</span> <span id="textoPaso3">Explorar resultados</span></button>
+    </nav>
+
+    <!-- ===================== INTRODUCCIÓN ===================== -->
+    <div id="vistaInicio">
+      <h1 class="h2">Priorización de reparación de vialidades</h1>
+      <p class="text-muted">
+        ¿Qué calle dañada se debe reparar primero? El programa le da a cada calle una prioridad Q (escala de 0 a 100)
+        según qué tan dañada está (severidad), cuánto tráfico tiene (flujo) y qué tan cerca está de un hospital, escuela
+        o centro (proximidad).
+      </p>
+
+      <!-- a) El problema -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">El problema</h2>
+          <p class="mb-0">
+            Los municipios deben decidir qué calles reparar primero con recursos limitados. La gravedad del bache
+            no basta: también importan el flujo vehicular y la cercanía a hospitales, escuelas y al centro.
+          </p>
+        </div>
+      </div>
+
+      <!-- b) La pregunta -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">La pregunta</h2>
+          <blockquote class="pregunta-grande mb-0">
+            ¿Cómo combinar la estructura de la red vial con criterios imprecisos para ordenar las calles por prioridad?
+          </blockquote>
+        </div>
+      </div>
+
+      <!-- c) Diagrama de cómo se resuelve -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">¿Cómo lo resuelve el programa?</h2>
+          <div class="diagrama my-3" role="img"
+            aria-label="Severidad, flujo y proximidad (con Dijkstra) entran a un sistema difuso Mamdani con reglas SI–ENTONCES; sale la prioridad Q de 0 a 100 y con ella el orden de reparación.">
+            <div class="diagrama-entradas">
+              <div class="caja-diagrama caja-entrada"><b>Severidad</b><br><small>0–10</small></div>
+              <div class="caja-diagrama caja-entrada"><b>Flujo</b><br><small>0–1000 veh/h</small></div>
+              <div class="caja-diagrama caja-entrada"><b>Proximidad</b><br><small>0–100 (con Dijkstra)</small></div>
+            </div>
+            <div class="flecha-diagrama" aria-hidden="true">→</div>
+            <div class="caja-diagrama caja-difuso"><b>Sistema difuso Mamdani</b><br><small>reglas SI–ENTONCES</small></div>
+            <div class="flecha-diagrama" aria-hidden="true">→</div>
+            <div class="caja-diagrama caja-q"><b>Prioridad Q</b><br><small>de 0 a 100</small></div>
+            <div class="flecha-diagrama" aria-hidden="true">→</div>
+            <div class="caja-diagrama caja-orden"><b>Orden de reparación</b></div>
+          </div>
+          <ul class="mb-0">
+            <li><b>Dijkstra:</b> mide a cuántas cuadras está cada calle del servicio más cercano.</li>
+            <li><b>Lógica difusa:</b> convierte los datos en palabras como “alta” o “baja” y aplica reglas como
+              “SI la severidad es alta Y el flujo es bajo ENTONCES la prioridad es media”.</li>
+            <li><b>Resultado:</b> un número de 0 a 100 que ordena las calles.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <!-- d) La red de ejemplo -->
+        <div class="col-lg-7">
+          <div class="card h-100">
+            <div class="card-body">
+              <h2 class="h5">La red de ejemplo</h2>
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <canvas id="redEjemplo" class="red-ejemplo" width="260" height="260" role="img"
+                  aria-label="Cuadrícula de 5 por 5 cruces con las 20 calles dañadas en rojo, el hospital arriba a la izquierda, la escuela en el centro y el centro abajo a la derecha"></canvas>
+                <ul class="mb-0">
+                  <li><b>25</b> cruces</li>
+                  <li><b>40</b> calles</li>
+                  <li><b>20</b> calles dañadas (en rojo)</li>
+                  <li>Datos sintéticos (semilla 2026)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- e) Objetivo -->
+        <div class="col-lg-5">
+          <div class="card h-100">
+            <div class="card-body">
+              <h2 class="h5">Objetivo</h2>
+              <p class="mb-0">
+                Calcular una prioridad Q para 20 calles dañadas combinando distancias mínimas en un grafo con reglas
+                difusas, y comparar ese orden con el que se obtiene usando sólo la severidad.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- f) Qué se puede hacer -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">¿Qué puedes hacer en esta página?</h2>
+          <ol class="pasos-intro row g-3 list-unstyled mb-0 mt-1">
+            <li class="col-md-4 d-flex gap-2">
+              <span class="circulo-paso flex-shrink-0">1</span>
+              <span>Elegir un escenario (A, B o C).</span>
+            </li>
+            <li class="col-md-4 d-flex gap-2">
+              <span class="circulo-paso flex-shrink-0">2</span>
+              <span>Explorar el mapa, el cálculo, Dijkstra paso a paso y las gráficas.</span>
+            </li>
+            <li class="col-md-4 d-flex gap-2">
+              <span class="circulo-paso flex-shrink-0">3</span>
+              <span>Probar tu propio caso.</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- g) Nota -->
+      <p class="small text-muted">
+        Q es un índice de prioridad demostrativo, no una estimación del riesgo real de accidentes.
+      </p>
+
+      <!-- h) Comenzar -->
+      <div class="text-end">
+        <button id="btnComenzar" class="btn btn-primary btn-lg">Comenzar →</button>
+      </div>
+    </div> <!-- fin vistaInicio -->
 
     <!-- ===================== PASO 1: Escenario ===================== -->
-    <div id="vistaEscenario">
-      <h2 class="h4">Paso 1: Elige un escenario</h2>
+    <div id="vistaEscenario" style="display: none;">
+      <a href="#" id="lnkIntro" class="small d-inline-block mb-2">← Volver a la introducción</a>
+      <h2 class="h4">Paso 2: Elige un escenario</h2>
       <p class="text-muted">Da clic en una tarjeta (o usa Tab y Enter). Si es la primera vez, empieza con el A.</p>
       <div class="row g-3 mb-3" id="tarjetasEscenario">
         <div class="col-md-4">
@@ -189,7 +309,7 @@
       <!-- barra del escenario elegido (separa bien del paso 1) -->
       <div class="barra-escenario d-flex justify-content-between align-items-center mb-3">
         <div>
-          <div class="small">Paso 2: Explorar resultados</div>
+          <div class="small">Paso 3: Explorar resultados</div>
           <h2 class="h4 mb-0" id="tituloEscenario"></h2>
         </div>
         <button id="btnCambiar" class="btn btn-light">← Cambiar escenario</button>

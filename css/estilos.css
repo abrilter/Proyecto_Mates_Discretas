@@ -322,3 +322,129 @@ body {
 .panel-pruebas summary {
   cursor: pointer;
 }
+
+/* ---------- Indicador de pasos: los pasos son botones ---------- */
+button.paso-wizard {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+}
+
+button.paso-wizard:disabled {
+  color: #6c757d;
+  cursor: default;
+}
+
+button.paso-wizard.actual:disabled {
+  color: #0d6efd;
+}
+
+.paso-wizard.visitado {
+  color: #0d6efd;
+  cursor: pointer;
+}
+
+.paso-wizard.visitado:hover {
+  text-decoration: underline;
+}
+
+/* en celular los pasos se acomodan uno debajo del otro */
+@media (max-width: 575px) {
+  .pasos-wizard {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .linea-paso {
+    flex: 0 0 10px;
+    width: 2px;
+    height: 10px;
+    margin-left: 13px;
+  }
+}
+
+/* ---------- Introducción ---------- */
+.pregunta-grande {
+  font-size: 1.4rem;
+  font-style: italic;
+  border-left: 5px solid #0d6efd;
+  padding: 6px 0 6px 16px;
+}
+
+.pasos-intro .circulo-paso {
+  background-color: #0d6efd;
+}
+
+.red-ejemplo {
+  width: 260px;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #ccc;
+}
+
+/* Diagrama: de izquierda a derecha en computadora */
+.diagrama {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diagrama-entradas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.caja-diagrama {
+  border: 2px solid #6c757d;
+  border-radius: 6px;
+  padding: 8px 10px;
+  text-align: center;
+  background-color: #f8f9fa;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.caja-entrada {
+  border-color: #6c757d;
+}
+
+.caja-difuso {
+  border-color: #0d6efd;
+  background-color: #e7f1ff;
+}
+
+.caja-q {
+  border-color: #fd7e14;
+  background-color: #fff4e6;
+}
+
+.caja-orden {
+  border-color: #198754;
+  background-color: #e8f5ee;
+}
+
+.flecha-diagrama {
+  font-size: 28px;
+  font-weight: bold;
+  color: #495057;
+  flex: 0 0 auto;
+}
+
+/* En celular el diagrama va de arriba hacia abajo */
+@media (max-width: 767px) {
+  .diagrama {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .flecha-diagrama {
+    text-align: center;
+    transform: rotate(90deg);
+    line-height: 1;
+  }
+}
