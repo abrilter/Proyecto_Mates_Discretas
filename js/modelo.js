@@ -31,6 +31,21 @@ function evaluarEscenario(escenario) {
   return { escenario: escenario, calles: calles, servicios: datos.servicios, dijkstra: resultado, ranking: porQ };
 }
 
+// Cuenta los pares de calles que quedan en distinto orden con sólo la severidad
+// y con el modelo (inversiones). Con eso se calcula la tau de Kendall:
+// tau = 1 - 2 * inversiones / pares  (1 = mismo orden, -1 = orden al revés)
+function contarInversiones(calles) {
+  let inversiones = 0;
+  for (let i = 0; i < calles.length; i++) {
+    for (let j = i + 1; j < calles.length; j++) {
+      const a = calles[i], b = calles[j];
+      if ((a.lugarBase - b.lugarBase) * (a.lugar - b.lugar) < 0) inversiones++;
+    }
+  }
+  const pares = calles.length * (calles.length - 1) / 2; // C(n, 2)
+  return { inversiones: inversiones, pares: pares, tau: 1 - 2 * inversiones / pares };
+}
+
 // Nivel de prioridad: la etiqueta de salida con mayor pertenencia en Q
 const NIVELES = {
   baja:    { texto: "Baja",    color: "success", accion: "Puede esperar" },
@@ -39,6 +54,8 @@ const NIVELES = {
   critica: { texto: "Crítica", color: "danger",  accion: "Reparar de inmediato" }
 };
 
+// Si Q pertenece igual a dos etiquetas (por ejemplo Q = 27.5 está al 37.5 % en
+// "baja" y en "media"), se queda la primera, o sea la menos urgente.
 function nivelDe(Q) {
   let mejor = "baja";
   let gradoMejor = -1;
@@ -53,23 +70,26 @@ function nivelDe(Q) {
 }
 
 // Evalúa un caso inventado por el usuario y lo compara con las calles del escenario
-function evaluarCaso(s, f, d, estado) {
+function evaluarCaso(s, f, d, esc) {
   const p = proximidad(d);
   const inferencia = inferir(s, f, p);
   const Q = inferencia.Q;
 
-  // lugar que ocuparía entre las calles del escenario (1 = más urgente)
-  const lugar = 1 + estado.calles.filter(function (c) { return c.Q > Q; }).length;
-  const lugarSev = 1 + estado.calles.filter(function (c) { return c.severidad > s; }).length;
+  // lugar que ocuparía entre las calles del escenario (1 = más urgente).
+  // Si empata con una calle, el caso nuevo queda antes que ella.
+  const lugar = 1 + esc.calles.filter(function (c) { return c.Q > Q; }).length;
+  const lugarSev = 1 + esc.calles.filter(function (c) { return c.severidad > s; }).length;
 
-  // razones en palabras
-  const razones = [];
-  if (s >= 7) razones.push("el daño es grave");
-  if (s <= 3) razones.push("el daño es leve");
-  if (f >= 600) razones.push("tiene mucho tráfico");
-  if (f <= 250) razones.push("tiene poco tráfico");
-  if (d <= 1) razones.push("está cerca de un servicio");
-  if (d >= 4) razones.push("está lejos de los servicios");
+  // ¿Por qué el modelo la sube o la baja respecto a usar sólo la severidad?
+  // La severidad ya está en los dos órdenes, así que sólo el flujo y la
+  // proximidad la pueden mover. Se usa la etiqueta que pesa más de 50 %.
+  const g = inferencia.grados;
+  const suben = [];
+  const bajan = [];
+  if (g.F.alto > 0.5) suben.push("tiene mucho tráfico");
+  if (g.F.bajo > 0.5) bajan.push("tiene poco tráfico");
+  if (g.P.alta > 0.5) suben.push("está cerca de un servicio");
+  if (g.P.baja > 0.5) bajan.push("está lejos de los servicios");
 
-  return { s: s, f: f, d: d, p: p, inferencia: inferencia, Q: Q, nivel: nivelDe(Q), lugar: lugar, lugarSev: lugarSev, razones: razones };
+  return { s: s, f: f, d: d, p: p, inferencia: inferencia, Q: Q, nivel: nivelDe(Q), lugar: lugar, lugarSev: lugarSev, suben: suben, bajan: bajan };
 }

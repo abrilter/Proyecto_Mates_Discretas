@@ -1,7 +1,10 @@
 // =====================================================
 // grafo.js
 // Red vial como grafo no dirigido G = (V, E, w)
-// V = {0, ..., 24} en una cuadrícula de 5x5, w(e) = 1
+// V = {0, ..., 24} en una cuadrícula de 5x5 y w(e) = 1 (una cuadra).
+// Con pesos iguales Dijkstra da lo mismo que BFS, pero se usa Dijkstra
+// para que el programa siga sirviendo si las calles tuvieran longitudes
+// o tiempos de recorrido distintos (sólo habría que cambiar peso()).
 // =====================================================
 
 const N = 5;            // tamaño de la cuadrícula
@@ -29,6 +32,25 @@ for (let i = 0; i < NUM_NODOS; i++) ADYACENCIA.push([]);
 for (const [u, v] of ARISTAS) {
   ADYACENCIA[u].push(v);
   ADYACENCIA[v].push(u);
+}
+
+// Peso de la calle entre u y v (por ahora todas valen 1 cuadra)
+function peso(u, v) {
+  return 1;
+}
+
+// Datos básicos del grafo para mostrarlos en la página
+function datosGrafo() {
+  const grados = ADYACENCIA.map(function (vecinos) { return vecinos.length; });
+  const cuantosPorGrado = {}; // cuántos cruces hay de cada grado
+  for (const g of grados) cuantosPorGrado[g] = (cuantosPorGrado[g] || 0) + 1;
+  const sumaGrados = grados.reduce(function (a, b) { return a + b; }, 0);
+
+  // diámetro = la distancia más grande entre dos cruces
+  let diametro = 0;
+  for (let u = 0; u < NUM_NODOS; u++) diametro = Math.max(diametro, Math.max(...bfs(u)));
+
+  return { nodos: NUM_NODOS, aristas: ARISTAS.length, cuantosPorGrado: cuantosPorGrado, sumaGrados: sumaGrados, diametro: diametro };
 }
 
 // ---------- Cola de prioridad (montículo binario mínimo) ----------
@@ -74,8 +96,9 @@ class ColaPrioridad {
     return minimo;
   }
 
-  nodosEnCola() {
-    return this.datos.map(function (x) { return x[1]; });
+  // copia de lo que hay en la cola (para mostrarlo en la animación)
+  contenido() {
+    return this.datos.map(function (x) { return [x[0], x[1]]; });
   }
 }
 
@@ -86,31 +109,45 @@ function dijkstra(fuentes) {
   const dist = new Array(NUM_NODOS).fill(Infinity);
   const predecesor = new Array(NUM_NODOS).fill(-1);
   const visitado = new Array(NUM_NODOS).fill(false);
-  const pasos = []; // para la animación
+  const pasos = []; // una "foto" por cada cruce que se saca de la cola (para la animación)
   const cola = new ColaPrioridad();
+  let inserciones = 0;
 
   for (const f of fuentes) {
     dist[f] = 0;
     cola.insertar(0, f);
+    inserciones++;
   }
 
   while (!cola.estaVacia()) {
     const [d, u] = cola.extraerMinimo();
-    if (visitado[u]) continue; // entrada vieja en la cola
+    if (visitado[u]) continue; // entrada vieja: ya se había encontrado un camino más corto
     visitado[u] = true;
-    pasos.push({ nodo: u, frontera: cola.nodosEnCola() });
 
+    const actualizados = []; // vecinos cuya distancia mejoró en este paso
     for (const v of ADYACENCIA[u]) {
-      const nueva = d + 1; // todas las calles pesan 1
+      const nueva = d + peso(u, v);
       if (nueva < dist[v]) {
         dist[v] = nueva;
         predecesor[v] = u;
         cola.insertar(nueva, v);
+        inserciones++;
+        actualizados.push(v);
       }
     }
+
+    pasos.push({
+      nodo: u,
+      distancia: d,
+      actualizados: actualizados,
+      dist: dist.slice(),
+      predecesor: predecesor.slice(),
+      visitado: visitado.slice(),
+      cola: cola.contenido()
+    });
   }
 
-  return { dist: dist, predecesor: predecesor, pasos: pasos };
+  return { dist: dist, predecesor: predecesor, pasos: pasos, inserciones: inserciones };
 }
 
 // Búsqueda en anchura (BFS): sirve como referencia para probar Dijkstra

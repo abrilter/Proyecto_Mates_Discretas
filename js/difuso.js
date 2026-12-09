@@ -57,6 +57,20 @@ const REGLAS = [
   [{ S: ["baja"], F: ["bajo"], P: ["baja", "media"] }, "baja"]
 ];
 
+// Reglas que cubren una combinación de etiquetas (s, f, p).
+// Con una buena base de reglas siempre debe salir exactamente una.
+function reglasQueCubren(s, f, p) {
+  const indices = [];
+  REGLAS.forEach(function (regla, i) {
+    const ant = regla[0];
+    const okS = !ant.S || ant.S.includes(s);
+    const okF = !ant.F || ant.F.includes(f);
+    const okP = !ant.P || ant.P.includes(p);
+    if (okS && okF && okP) indices.push(i);
+  });
+  return indices;
+}
+
 // Texto legible de una regla
 function textoRegla(i) {
   const [ant, cons] = REGLAS[i];
@@ -122,4 +136,18 @@ function inferir(s, f, p) {
   const Q = denominador === 0 ? 0 : numerador / denominador;
 
   return { Q: Q, grados: grados, activaciones: activaciones, agregado: agregado, sinActivacion: denominador === 0 };
+}
+
+// Centroide de una sola etiqueta de salida.
+// Sirve para saber el rango real de Q: el centroide nunca llega a 0 ni a 100;
+// el mínimo posible es el centroide de "baja" y el máximo el de "crítica".
+function centroideEtiqueta(etiqueta) {
+  let numerador = 0;
+  let denominador = 0;
+  for (let q = 0; q <= 100; q++) {
+    const mu = trapecio(q, VARIABLES.Q.etiquetas[etiqueta]);
+    numerador += q * mu;
+    denominador += mu;
+  }
+  return numerador / denominador;
 }

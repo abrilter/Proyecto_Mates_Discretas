@@ -19,6 +19,12 @@ body {
   border-color: #6ea8fe;
 }
 
+.escenario-card:focus-visible,
+.caso-card:focus-within {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+}
+
 .escenario-card.seleccionado {
   border: 3px solid #0d6efd;
   background-color: #f0f6ff;
@@ -58,13 +64,11 @@ body {
   height: auto;
   border: 1px solid #999;
   background-color: white;
-  cursor: pointer;
 }
 
-.cuadro {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
+/* sólo el mapa principal se puede clicar */
+#mapa {
+  cursor: pointer;
 }
 
 .degradado {
@@ -86,6 +90,21 @@ body {
   font-size: 44px;
   font-weight: bold;
   line-height: 1;
+  color: #212529;
+}
+
+/* barrita de 0 a 100 debajo del número de prioridad */
+.fondo-barra {
+  width: 140px;
+  height: 8px;
+  margin: 6px 0 4px;
+  border-radius: 4px;
+  background-color: #e9ecef;
+}
+
+.barra-q {
+  height: 8px;
+  border-radius: 4px;
 }
 
 .tabla-scroll {
@@ -125,7 +144,7 @@ body {
 }
 
 .paso-wizard {
-  color: #999;
+  color: #6c757d;
   font-weight: 500;
 }
 
@@ -141,7 +160,7 @@ body {
   line-height: 28px;
   border-radius: 50%;
   text-align: center;
-  background-color: #ddd;
+  background-color: #6c757d;
   color: white;
   margin-right: 4px;
 }
@@ -188,19 +207,6 @@ body {
 
 .leyenda-titulo {
   width: 80px;
-}
-
-.servicio {
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  line-height: 22px;
-  text-align: center;
-  color: white;
-  font-weight: bold;
-  font-size: 13px;
-  vertical-align: middle;
-  margin-right: 3px;
 }
 
 .tramo {
@@ -259,4 +265,45 @@ body {
 .caso-card:hover {
   border-color: #198754;
   background-color: #f3fbf6;
+}
+
+/* ---------- Botón con el número de calle en la tabla ---------- */
+.boton-calle {
+  font-size: inherit;
+  font-weight: bold;
+}
+
+/* ---------- Dijkstra: cola de prioridad y datos del grafo ---------- */
+.entrada-cola {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 2px 2px 0 0;
+  border-radius: 4px;
+  background-color: #ffd8a8;
+  white-space: nowrap;
+}
+
+.entrada-cola.vieja {
+  background-color: #e9ecef;
+  color: #6c757d;
+  text-decoration: line-through;
+}
+
+.datos-grafo {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background-color: #fafafa;
+}
+
+/* ---------- Nota del escenario B ---------- */
+.nota-modelo {
+  border-left: 4px solid #0d6efd;
+  padding: 6px 10px;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- Panel de pruebas ---------- */
+.panel-pruebas summary {
+  cursor: pointer;
 }

@@ -125,14 +125,14 @@ function dibujarLeyendas() {
 }
 
 // ---------- Mapa principal ----------
-function dibujarMapa(cv, estado, seleccionada) {
+function dibujarMapa(cv, esc, seleccionada) {
   const ctx = cv.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
   for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
 
-  for (const c of estado.calles) {
+  for (const c of esc.calles) {
     const a = posicion(cv, c.u), b = posicion(cv, c.v);
     if (c.id === seleccionada) linea(ctx, a, b, "black", 16);
     linea(ctx, a, b, colorPrioridad(c.Q), 9);
@@ -143,7 +143,7 @@ function dibujarMapa(cv, estado, seleccionada) {
     circulo(ctx, p.x, p.y, 6, "white");
   }
 
-  for (const c of estado.calles) {
+  for (const c of esc.calles) {
     const a = posicion(cv, c.u), b = posicion(cv, c.v);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     ctx.fillStyle = c.id === seleccionada ? "black" : "white";
@@ -154,64 +154,75 @@ function dibujarMapa(cv, estado, seleccionada) {
     texto(ctx, c.id, mx, my, c.id === seleccionada ? "white" : "black", 12);
   }
 
-  for (const letra in estado.servicios) {
-    const p = posicion(cv, estado.servicios[letra]);
+  for (const letra in esc.servicios) {
+    const p = posicion(cv, esc.servicios[letra]);
     dibujarIcono(ctx, letra, p.x, p.y, 30);
   }
 }
 
 // ---------- Mapa de Dijkstra ----------
-// ola = hasta qué distancia se muestran los cruces
-function dibujarDijkstra(cv, estado, ola, resaltarOla) {
+// foto = { dist, predecesor, visitado } en un momento de la búsqueda
+// resaltados = cruces que se pintan de amarillo (los de este paso)
+//   - visitado: distancia definitiva (azul claro)
+//   - no visitado pero con distancia: está en la cola (naranja, provisional)
+//   - sin distancia: todavía no se alcanza (?)
+function dibujarDijkstra(cv, esc, foto, resaltados) {
   const ctx = cv.getContext("2d");
-  const dist = estado.dijkstra.dist;
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
   for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#cccccc", 8);
 
-  // camino por el que llegó la búsqueda a cada cruce
+  // bosque de caminos mínimos: cada cruce se une con el cruce del que llegó
   for (let v = 0; v < NUM_NODOS; v++) {
-    const p = estado.dijkstra.predecesor[v];
-    if (p !== -1 && dist[v] <= ola) linea(ctx, posicion(cv, p), posicion(cv, v), "#3399ff", 5);
+    const p = foto.predecesor[v];
+    if (p === -1) continue;
+    if (foto.visitado[v]) linea(ctx, posicion(cv, p), posicion(cv, v), "#3399ff", 5);
+    else linea(ctx, posicion(cv, p), posicion(cv, v), "#fd7e14", 3, true); // camino provisional
   }
 
   for (let n = 0; n < NUM_NODOS; n++) {
     const p = posicion(cv, n);
-    if (dist[n] <= ola) {
-      circulo(ctx, p.x, p.y, 16, resaltarOla && dist[n] === ola ? "yellow" : "#bbddff");
-      texto(ctx, dist[n], p.x, p.y, "black", 16);
+    if (resaltados.includes(n)) {
+      circulo(ctx, p.x, p.y, 16, "yellow");
+      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
+    } else if (foto.visitado[n]) {
+      circulo(ctx, p.x, p.y, 16, "#bbddff");
+      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
+    } else if (foto.dist[n] < Infinity) {
+      circulo(ctx, p.x, p.y, 16, "#ffd8a8");
+      texto(ctx, foto.dist[n], p.x, p.y, "black", 16);
     } else {
       circulo(ctx, p.x, p.y, 16, "white");
-      texto(ctx, "?", p.x, p.y, "gray", 14);
+      texto(ctx, "?", p.x, p.y, "#555", 14);
     }
   }
 
-  for (const letra in estado.servicios) {
-    const p = posicion(cv, estado.servicios[letra]);
+  for (const letra in esc.servicios) {
+    const p = posicion(cv, esc.servicios[letra]);
     dibujarIcono(ctx, letra, p.x, p.y, 32);
   }
 }
 
 // ---------- Diagrama pequeño de un escenario ----------
-function dibujarMini(cv, estado) {
+function dibujarMini(cv, esc) {
   const ctx = cv.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, cv.width, cv.height);
 
   for (const [u, v] of ARISTAS) linea(ctx, posicion(cv, u), posicion(cv, v), "#dddddd", 3);
 
-  for (const c of estado.calles) {
+  for (const c of esc.calles) {
     const a = posicion(cv, c.u), b = posicion(cv, c.v);
     // en B se marcan en azul las calles con más tráfico
-    if (estado.escenario === "B" && CALLES_ESCENARIO_B.includes(c.id)) linea(ctx, a, b, "#0d6efd", 10);
+    if (esc.escenario === "B" && CALLES_ESCENARIO_B.includes(c.id)) linea(ctx, a, b, "#0d6efd", 10);
     linea(ctx, a, b, colorPrioridad(c.Q), 4);
   }
 
   // en C se dibuja dónde estaba el hospital y una flecha a donde se movió
-  if (estado.escenario === "C") {
+  if (esc.escenario === "C") {
     const antes = posicion(cv, SERVICIOS_BASE.H);
-    const ahora = posicion(cv, estado.servicios.H);
+    const ahora = posicion(cv, esc.servicios.H);
     ctx.strokeStyle = "red";
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(antes.x - 9, antes.y - 9, 18, 18);
@@ -219,8 +230,8 @@ function dibujarMini(cv, estado) {
     flecha(ctx, { x: antes.x + 14, y: antes.y - 14 }, { x: ahora.x - 14, y: ahora.y - 14 }, "red");
   }
 
-  for (const letra in estado.servicios) {
-    const p = posicion(cv, estado.servicios[letra]);
+  for (const letra in esc.servicios) {
+    const p = posicion(cv, esc.servicios[letra]);
     dibujarIcono(ctx, letra, p.x, p.y, 18);
   }
 }
@@ -246,15 +257,17 @@ function flecha(ctx, a, b, color) {
 }
 
 // Devuelve el id de la calle dañada más cercana al clic (o null)
-function calleEnClic(cv, evento, estado) {
+function calleEnClic(cv, evento, esc) {
   const rect = cv.getBoundingClientRect();
   const escala = cv.width / rect.width;
   const x = (evento.clientX - rect.left) * escala;
   const y = (evento.clientY - rect.top) * escala;
 
   let mejor = null;
-  let menorDistancia = 20; // tolerancia en pixeles
-  for (const c of estado.calles) {
+  // tolerancia: 20 pixeles de pantalla (en celular el canvas se ve más chico,
+  // así que en pixeles del canvas la tolerancia crece con la escala)
+  let menorDistancia = 20 * Math.max(1, escala);
+  for (const c of esc.calles) {
     const a = posicion(cv, c.u), b = posicion(cv, c.v);
     // distancia de un punto a un segmento
     const dx = b.x - a.x, dy = b.y - a.y;

@@ -3,12 +3,25 @@
 // Gráficas hechas con Chart.js
 // =====================================================
 
-// Aquí se guardan las gráficas para poder borrarlas antes de redibujar
+// Aquí se guardan las gráficas ya creadas
 const graficas = {};
 
+// Crea la gráfica la primera vez; después sólo le cambia los datos
+// (así no se destruye y se vuelve a crear cada vez que se mueve un control)
 function crearGrafica(id, config) {
-  if (graficas[id]) graficas[id].destroy();
+  const g = graficas[id];
+  if (g) {
+    g.data = config.data;
+    g.options = config.options;
+    g.update();
+    return;
+  }
   graficas[id] = new Chart(document.getElementById(id), config);
+}
+
+// redondea a un decimal, pero deja el valor como número
+function unDecimal(x) {
+  return Math.round(x * 10) / 10;
 }
 
 // Conjunto agregado y centroide (sirve para una calle o para un caso)
@@ -30,21 +43,20 @@ function graficarSalida(id, inferencia, Q) {
           pointRadius: 0
         },
         {
-          label: "Prioridad Q = " + Q.toFixed(1),
-          data: qs.map(function (q) { return Math.round(Q) === q ? 1 : null; }),
-          borderColor: "black",
+          // línea vertical en el centroide
+          type: "bar",
+          label: "Centroide Q = " + Q.toFixed(1),
+          data: qs.map(function (q) { return Math.round(Q) === q ? 1.05 : null; }),
           backgroundColor: "black",
-          pointRadius: 6,
-          pointStyle: "triangle",
-          showLine: false
+          barThickness: 2
         }
       ]
     },
     options: {
       animation: false,
       scales: {
-        x: { title: { display: true, text: "prioridad (0 a 100)" }, ticks: { maxTicksLimit: 6 } },
-        y: { min: 0, max: 1.05, ticks: { maxTicksLimit: 3 } }
+        x: { offset: false, title: { display: true, text: "prioridad Q" }, ticks: { maxTicksLimit: 6 } },
+        y: { min: 0, max: 1.05, title: { display: true, text: "pertenencia" }, ticks: { maxTicksLimit: 3 } }
       },
       plugins: { legend: { labels: { boxWidth: 12 } } }
     }
@@ -52,15 +64,15 @@ function graficarSalida(id, inferencia, Q) {
 }
 
 // Barras con la Q de cada calle
-function graficarQ(estado) {
-  const ranking = estado.ranking;
+function graficarQ(esc) {
+  const ranking = esc.ranking;
   crearGrafica("graficaQ", {
     type: "bar",
     data: {
       labels: ranking.map(function (c) { return "Calle " + c.id; }),
       datasets: [{
         label: "Prioridad Q",
-        data: ranking.map(function (c) { return c.Q.toFixed(1); }),
+        data: ranking.map(function (c) { return unDecimal(c.Q); }),
         backgroundColor: ranking.map(function (c) { return colorPrioridad(c.Q); }),
         borderColor: "#666",
         borderWidth: 1
@@ -75,23 +87,26 @@ function graficarQ(estado) {
   });
 }
 
-// Lugar con sólo severidad contra lugar con el modelo
-function graficarRanking(estado) {
-  const calles = [...estado.calles].sort(function (a, b) { return a.id - b.id; });
+// Cuántos lugares sube o baja cada calle con el modelo, comparado con usar sólo la severidad
+function graficarLugares(esc) {
+  const calles = [...esc.calles].sort(function (a, b) { return a.id - b.id; });
+  const cambios = calles.map(function (c) { return c.lugarBase - c.lugar; }); // positivo = sube
   crearGrafica("graficaRanking", {
     type: "bar",
     data: {
       labels: calles.map(function (c) { return c.id; }),
-      datasets: [
-        { label: "Sólo severidad", data: calles.map(function (c) { return c.lugarBase; }), backgroundColor: "rgba(201, 203, 207, 0.9)" },
-        { label: "Modelo difuso", data: calles.map(function (c) { return c.lugar; }), backgroundColor: "rgba(54, 162, 235, 0.8)" }
-      ]
+      datasets: [{
+        label: "Lugares que sube (+) o baja (−)",
+        data: cambios,
+        backgroundColor: cambios.map(function (v) { return v >= 0 ? "rgba(54, 162, 235, 0.8)" : "rgba(255, 99, 132, 0.9)"; })
+      }]
     },
     options: {
       animation: false,
+      plugins: { legend: { display: false } },
       scales: {
         x: { title: { display: true, text: "calle" } },
-        y: { reverse: true, min: 0, max: 20, title: { display: true, text: "lugar (1 = más urgente)" } }
+        y: { title: { display: true, text: "azul = sube · rosa = baja" }, ticks: { stepSize: 2 } }
       }
     }
   });
@@ -104,8 +119,8 @@ function graficarEscenarios(A, B, C) {
   for (const c of A.calles) {
     const qB = B.calles.find(function (x) { return x.id === c.id; }).Q;
     const qC = C.calles.find(function (x) { return x.id === c.id; }).Q;
-    if (Math.abs(qB - c.Q) > 0.01) { etiquetas.push("B: calle " + c.id); valores.push((qB - c.Q).toFixed(1)); }
-    if (Math.abs(qC - c.Q) > 0.01) { etiquetas.push("C: calle " + c.id); valores.push((qC - c.Q).toFixed(1)); }
+    if (Math.abs(qB - c.Q) > 0.01) { etiquetas.push("B: calle " + c.id); valores.push(unDecimal(qB - c.Q)); }
+    if (Math.abs(qC - c.Q) > 0.01) { etiquetas.push("C: calle " + c.id); valores.push(unDecimal(qC - c.Q)); }
   }
 
   crearGrafica("graficaEscenarios", {
@@ -122,7 +137,7 @@ function graficarEscenarios(A, B, C) {
       indexAxis: "y",
       animation: false,
       plugins: { legend: { display: false } },
-      scales: { x: { title: { display: true, text: "azul = sube, rosa = baja" } } }
+      scales: { x: { title: { display: true, text: "azul = sube · rosa = baja" } } }
     }
   });
 }

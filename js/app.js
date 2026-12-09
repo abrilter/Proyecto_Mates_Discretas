@@ -1,6 +1,7 @@
 // =====================================================
 // app.js
-// Controla la página: escenario elegido, pestañas y eventos
+// Controla la página: escenario elegido, pestañas y eventos.
+// La vista "Prueba tu caso" está en caso.js.
 // =====================================================
 
 // Se calculan los 3 escenarios una sola vez
@@ -15,10 +16,15 @@ let estado = ESC.A;
 let calleSeleccionada = 12;
 let pestanaActual = "mapa";
 let pasoDijkstra = 0;
-let casos = []; // casos que guarda el usuario
+let modoDijkstra = "ondas"; // "ondas" (por distancias) o "real" (orden de la cola de prioridad)
+
+// Busca una calle por id en un escenario
+function calleDe(esc, id) {
+  return esc.calles.find(function (c) { return c.id === id; });
+}
 
 function buscarCalle(id) {
-  return estado.calles.find(function (c) { return c.id === id; });
+  return calleDe(estado, id);
 }
 
 function etiquetaNivel(nivel) {
@@ -28,6 +34,17 @@ function etiquetaNivel(nivel) {
 
 function textoCuadras(d) {
   return d + (d === 1 ? " cuadra" : " cuadras");
+}
+
+// Barrita de 0 a 100 con el color de la prioridad (el número se escribe aparte, en negro)
+function barraPrioridad(Q) {
+  return "<div class='fondo-barra' aria-hidden='true'><div class='barra-q' style='width:" + Q + "%;background:" +
+    colorPrioridad(Q) + "'></div></div>";
+}
+
+// La activación más fuerte entre todas las reglas para una calle
+function alfaMaxima(c) {
+  return Math.max(...c.inferencia.activaciones);
 }
 
 // =====================================================
@@ -65,16 +82,33 @@ function mostrarDescEscenario() {
   } else {
     html += "<b>Resultado:</b><ul class='mb-1'>";
     for (const c of estado.calles) {
-      const antes = ESC.A.calles.find(function (x) { return x.id === c.id; });
+      const antes = calleDe(ESC.A, c.id);
       const dif = c.Q - antes.Q;
       if (Math.abs(dif) < 0.01) continue;
       let porque = "";
-      if (antes.flujo !== c.flujo) porque = "tráfico " + antes.flujo + " → " + c.flujo;
+      if (antes.flujo !== c.flujo) porque = "flujo " + antes.flujo + " → " + c.flujo;
       if (antes.d !== c.d) porque = "distancia " + antes.d + " → " + textoCuadras(c.d);
       html += "<li>Calle " + c.id + " (" + porque + "): prioridad " + antes.Q.toFixed(1) + " → " + c.Q.toFixed(1) +
         " <b>" + (dif > 0 ? "▲ sube " : "▼ baja ") + Math.abs(dif).toFixed(1) + "</b>, lugar " + antes.lugar + " → " + c.lugar + "</li>";
     }
     html += "</ul>Las 5 más urgentes: antes " + top5(ESC.A) + " · ahora <b>" + top5(estado) + "</b>.";
+
+    // calles que tienen más tráfico pero bajan: se explica para que no parezca un error
+    const raras = estado.calles.filter(function (c) {
+      const antes = calleDe(ESC.A, c.id);
+      return c.flujo > antes.flujo && c.Q < antes.Q - 0.01;
+    });
+    if (raras.length > 0) {
+      const detalle = raras.map(function (c) {
+        return "calle " + c.id + ": α = " + alfaMaxima(calleDe(ESC.A, c.id)).toFixed(2) + " → " + alfaMaxima(c).toFixed(2);
+      }).join("; ");
+      html += "<div class='nota-modelo mt-2'><b>¿Por qué bajan las calles " +
+        raras.map(function (c) { return c.id; }).join(" y ") + " si tienen más tráfico?</b> " +
+        "Su flujo quedó entre “medio” y “alto”, donde ninguna de las dos etiquetas vale 1. " +
+        "Por eso la regla más fuerte (prioridad crítica) se activa con menos fuerza (" + detalle + ") " +
+        "y el centroide baja un poco. Siguen siendo de prioridad crítica. Es una limitación del modelo: " +
+        "Q no siempre sube cuando sube una entrada.</div>";
+    }
   }
   document.getElementById("descEscenario").innerHTML = html;
 }
@@ -85,7 +119,9 @@ function seleccionarEscenario(clave) {
   estado = ESC[clave];
   pasoDijkstra = 0;
   document.querySelectorAll(".escenario-card").forEach(function (t) {
-    t.classList.toggle("seleccionado", t.dataset.escenario === clave);
+    const elegida = t.dataset.escenario === clave;
+    t.classList.toggle("seleccionado", elegida);
+    t.setAttribute("aria-pressed", elegida ? "true" : "false");
   });
   const info = INFO_ESCENARIOS[clave];
   document.getElementById("previaEscenario").innerHTML =
@@ -105,15 +141,13 @@ function irAExplorar() {
   window.scrollTo(0, 0);
 }
 
-// Ir a "Prueba tu propio caso" (no depende del escenario)
+// Ir a "Prueba tu propio caso" (no depende del escenario, así que se oculta el indicador de pasos)
 function irACaso() {
   document.getElementById("vistaEscenario").style.display = "none";
   document.getElementById("vistaExplorar").style.display = "none";
   document.getElementById("vistaCaso").style.display = "block";
-  document.getElementById("indicador1").classList.remove("actual");
-  document.getElementById("indicador2").classList.add("actual");
-  document.getElementById("textoPaso2").textContent = "Probar un caso";
-  pintarCaso(); // se dibuja ya visible, así la gráfica toma su tamaño
+  document.getElementById("pasosWizard").style.display = "none";
+  pintarCaso(); // está en caso.js
   window.scrollTo(0, 0);
 }
 
@@ -122,7 +156,7 @@ function volverAEscenarios() {
   document.getElementById("vistaExplorar").style.display = "none";
   document.getElementById("vistaCaso").style.display = "none";
   document.getElementById("vistaEscenario").style.display = "block";
-  document.getElementById("textoPaso2").textContent = "Explorar resultados";
+  document.getElementById("pasosWizard").style.display = "";
   document.getElementById("indicador2").classList.remove("actual");
   document.getElementById("indicador1").classList.add("actual");
   window.scrollTo(0, 0);
@@ -137,7 +171,9 @@ function mostrarPestana(nombre) {
     p.classList.toggle("activa", p.id === "pestana-" + nombre);
   });
   document.querySelectorAll("#pestanas .nav-link").forEach(function (a) {
-    a.classList.toggle("active", a.dataset.pestana === nombre);
+    const activa = a.dataset.pestana === nombre;
+    a.classList.toggle("active", activa);
+    a.setAttribute("aria-selected", activa ? "true" : "false");
   });
 
   // cada pestaña se dibuja cuando se abre (así las gráficas toman bien su tamaño)
@@ -157,22 +193,25 @@ function pintarMapa() {
   const c = buscarCalle(calleSeleccionada);
   document.getElementById("ficha").innerHTML =
     "<div class='d-flex justify-content-between align-items-start'>" +
-    "<div><h5 class='mb-1'>Calle " + c.id + "</h5>" +
-    "<div class='numero-grande' style='color:" + colorPrioridad(c.Q) + "'>" + c.Q.toFixed(1) + "</div>" +
-    "<small class='text-muted'>prioridad de 100</small></div>" +
+    "<div><h3 class='h5 mb-1'>Calle " + c.id + "</h3>" +
+    "<div class='numero-grande'>" + c.Q.toFixed(1) + "</div>" + barraPrioridad(c.Q) +
+    "<small class='text-muted'>prioridad (escala de 0 a 100)</small></div>" +
     "<div class='text-end'>" + etiquetaNivel(c.nivel) + "<br><small>" + NIVELES[c.nivel].accion + "</small><br>" +
     "<b>Lugar " + c.lugar + "</b> de 20</div></div>" +
     "<hr class='my-2'>" +
-    "<div class='small'>Daño: <b>" + c.severidad.toFixed(1) + "</b> / 10 · Tráfico: <b>" + c.flujo + "</b> veh/h · " +
+    "<div class='small'>Severidad: <b>" + c.severidad.toFixed(1) + "</b> / 10 · Flujo: <b>" + c.flujo + "</b> veh/h · " +
     "Distancia a un servicio: <b>" + textoCuadras(c.d) + "</b></div>" +
     "<div class='small mt-1'>Con sólo la severidad estaría en el lugar " + c.lugarBase + ".</div>" +
-    "<button class='btn btn-sm btn-outline-primary mt-2' onclick=\"mostrarPestana('calculo')\">Ver cómo se calculó →</button>";
+    "<button type='button' class='btn btn-sm btn-outline-primary mt-2' data-ir='calculo'>Ver cómo se calculó →</button>";
 
   // tabla con el orden de reparación
   let html = "<thead class='table-light'><tr><th>Lugar</th><th>Calle</th><th>Prioridad</th><th>Nivel</th></tr></thead><tbody>";
   for (const x of estado.ranking) {
-    html += "<tr data-id='" + x.id + "' class='" + (x.id === calleSeleccionada ? "fila-sel" : "") + "'>" +
-      "<td>" + x.lugar + "</td><td>" + x.id + "</td>" +
+    const sel = x.id === calleSeleccionada;
+    html += "<tr data-id='" + x.id + "' class='" + (sel ? "fila-sel" : "") + "'>" +
+      "<td>" + x.lugar + "</td>" +
+      "<td><button type='button' class='btn btn-link btn-sm p-0 boton-calle' aria-label='Ver calle " + x.id + "'" +
+      (sel ? " aria-current='true'" : "") + ">" + x.id + "</button></td>" +
       "<td><div class='d-flex align-items-center gap-2'><div class='barra' style='width:" + x.Q * 0.8 + "px;background:" +
       colorPrioridad(x.Q) + "'></div>" + x.Q.toFixed(1) + "</div></td>" +
       "<td>" + etiquetaNivel(x.nivel) + "</td></tr>";
@@ -200,13 +239,13 @@ function pintarCalculo() {
 
   // 1. datos
   document.getElementById("tablaDatos").innerHTML =
-    "<tr><td>Daño (severidad)</td><td>" + c.severidad.toFixed(1) + " / 10</td></tr>" +
-    "<tr><td>Tráfico (flujo)</td><td>" + c.flujo + " veh/h</td></tr>" +
+    "<tr><td>Severidad (daño)</td><td>" + c.severidad.toFixed(1) + " / 10</td></tr>" +
+    "<tr><td>Flujo (tráfico)</td><td>" + c.flujo + " veh/h</td></tr>" +
     "<tr><td>Distancia (Dijkstra)</td><td>" + textoCuadras(c.d) + "</td></tr>" +
-    "<tr><td>Proximidad</td><td>" + c.p.toFixed(1) + " / 100</td></tr>";
+    "<tr><td>Proximidad p = 100(1 − min(d, 8)/8)</td><td>" + c.p.toFixed(1) + " / 100</td></tr>";
 
   // 2. grados de pertenencia (sólo los que no son cero)
-  const nombres = { S: "Daño", F: "Tráfico", P: "Cercanía" };
+  const nombres = { S: "Severidad", F: "Flujo", P: "Proximidad" };
   let html = "";
   for (const k of ["S", "F", "P"]) {
     const g = c.inferencia.grados[k];
@@ -226,133 +265,195 @@ function pintarCalculo() {
   activas.sort(function (a, b) { return b.alfa - a.alfa; });
   document.getElementById("listaReglas").innerHTML = activas.map(function (r) {
     return "<li class='mb-2'>" + textoRegla(r.i) + "<br><span class='text-muted'>se cumple al " +
-      Math.round(r.alfa * 100) + "%</span><div class='barra-alfa' style='width:" + r.alfa * 100 + "%'></div></li>";
+      Math.round(r.alfa * 100) + "% (α = " + r.alfa.toFixed(2) + ")</span><div class='barra-alfa' style='width:" +
+      r.alfa * 100 + "%'></div></li>";
   }).join("");
-
-  // 4. resultado
-  graficarSalida("graficaSalida", c.inferencia, c.Q);
 
   // resumen en palabras
   document.getElementById("resumenCalculo").innerHTML =
-    "La calle " + c.id + " tiene un daño de " + c.severidad.toFixed(1) + "/10, " + c.flujo +
+    "La calle " + c.id + " tiene una severidad de " + c.severidad.toFixed(1) + "/10, un flujo de " + c.flujo +
     " vehículos por hora y está a " + textoCuadras(c.d) + " de un servicio. Se cumplen " + activas.length +
     (activas.length === 1 ? " regla" : " reglas") + " y el resultado es <b>Q = " + c.Q.toFixed(1) + "</b> " +
     etiquetaNivel(c.nivel) + ".";
+
+  pintarTablaReglas(c);
+
+  // 4. resultado
+  graficarSalida("graficaSalida", c.inferencia, c.Q);
+}
+
+// Las 15 reglas acomodadas en 3 tablas (una por nivel de severidad)
+function pintarTablaReglas(c) {
+  const nivelesS = ["baja", "media", "alta"];
+  const nivelesF = ["bajo", "medio", "alto"];
+  const nivelesP = ["baja", "media", "alta"];
+  let html = "";
+  for (const s of nivelesS) {
+    html += "<div class='col-md-4'><table class='table table-bordered table-sm small text-center mb-0'>" +
+      "<caption class='caption-top'>Severidad <b>" + s + "</b></caption>" +
+      "<thead><tr><th>Flujo \\ Prox.</th>" + nivelesP.map(function (p) { return "<th>" + p + "</th>"; }).join("") +
+      "</tr></thead><tbody>";
+    for (const f of nivelesF) {
+      html += "<tr><th>" + f + "</th>";
+      for (const p of nivelesP) {
+        const i = reglasQueCubren(s, f, p)[0];
+        const activa = c.inferencia.activaciones[i] > 0;
+        html += "<td class='" + (activa ? "table-warning fw-bold" : "") + "'>R" + (i + 1) + "<br>" +
+          NIVELES[REGLAS[i][1]].texto + "</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</tbody></table></div>";
+  }
+  document.getElementById("tablaReglas").innerHTML = html;
 }
 
 // =====================================================
 // Pestaña: Dijkstra paso a paso
 // =====================================================
-function pintarDijkstra() {
-  const maximo = Math.max(...estado.dijkstra.dist);
-  const total = maximo + 2; // una ola por distancia + paso final
-  const k = pasoDijkstra;
-  const s = estado.servicios;
-  const cv = document.getElementById("mapaDijkstra");
+const TEXTO_MODO = {
+  ondas: "Dijkstra calcula <b>a cuántas cuadras</b> está cada cruce del servicio más cercano. " +
+    "En esta vista se agrupan los cruces por distancia: en cada paso se avanza <b>una cuadra</b> desde H, E y C.",
+  real: "Así trabaja Dijkstra de verdad: guarda los cruces pendientes en una <b>cola de prioridad</b> " +
+    "(un montículo binario) y en cada paso saca el de <b>menor distancia</b>, que ya queda definitivo. " +
+    "Después revisa sus vecinos por si encuentra un camino más corto. H, E y C empiezan en la cola con distancia 0 " +
+    "(es como un supernodo unido a los tres con peso 0)."
+};
 
-  if (k <= maximo) dibujarDijkstra(cv, estado, k, true);
-  else dibujarDijkstra(cv, estado, maximo, false);
+// Foto para la vista "por distancias": se muestran los cruces hasta la distancia ola
+function fotoOndas(ola) {
+  const d = estado.dijkstra;
+  const foto = { dist: [], predecesor: [], visitado: [] };
+  for (let n = 0; n < NUM_NODOS; n++) {
+    const alcanzado = d.dist[n] <= ola;
+    foto.dist.push(alcanzado ? d.dist[n] : Infinity);
+    foto.predecesor.push(alcanzado ? d.predecesor[n] : -1);
+    foto.visitado.push(alcanzado);
+  }
+  return foto;
+}
+
+// Foto antes de sacar el primer cruce: sólo las fuentes, en la cola
+function fotoInicial() {
+  const foto = {
+    dist: new Array(NUM_NODOS).fill(Infinity),
+    predecesor: new Array(NUM_NODOS).fill(-1),
+    visitado: new Array(NUM_NODOS).fill(false),
+    cola: []
+  };
+  for (const f of Object.values(estado.servicios)) {
+    foto.dist[f] = 0;
+    foto.cola.push([0, f]);
+  }
+  return foto;
+}
+
+function totalPasosDijkstra() {
+  if (modoDijkstra === "real") return estado.dijkstra.pasos.length + 2; // inicio + una extracción por cruce + final
+  return Math.max(...estado.dijkstra.dist) + 2;                         // una ola por distancia + final
+}
+
+// Contenido de la cola como texto: (distancia, cruce) de menor a mayor
+function textoCola(foto) {
+  const entradas = foto.cola.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+  if (entradas.length === 0) return "vacía";
+  return entradas.map(function (e) {
+    const vieja = foto.visitado[e[1]]; // si el cruce ya salió, esta entrada se descartará
+    return "<span class='entrada-cola" + (vieja ? " vieja" : "") + "'>cruce " + e[1] + " (" + e[0] + ")</span>";
+  }).join(" ");
+}
+
+function textoFinalDijkstra() {
+  const c = buscarCalle(calleSeleccionada);
+  return "<b>¿Para qué sirve?</b> Cada calle dañada toma la distancia más chica de sus dos cruces. " +
+    "Entre más cerca, más prioridad.<br>Ejemplo: la calle " + c.id + " une los cruces " + c.u + " y " + c.v +
+    ", así que está a " + textoCuadras(c.d) + ".";
+}
+
+function pintarDijkstra() {
+  const cv = document.getElementById("mapaDijkstra");
+  const s = estado.servicios;
+  const total = totalPasosDijkstra();
+  const k = pasoDijkstra;
+
+  document.getElementById("textoModoDijkstra").innerHTML = TEXTO_MODO[modoDijkstra];
+  document.getElementById("leyendaCola").style.display = modoDijkstra === "real" ? "" : "none";
 
   let html = "<b>Paso " + (k + 1) + " de " + total + "</b><br>";
-  if (k === 0) {
-    html += "Empezamos en los servicios: H (cruce " + s.H + "), E (cruce " + s.E + ") y C (cruce " + s.C + "). " +
-      "Están a <b>0 cuadras</b>.";
-  } else if (k <= maximo) {
-    const nodos = [];
-    for (let n = 0; n < NUM_NODOS; n++) if (estado.dijkstra.dist[n] === k) nodos.push(n);
-    html += "Avanzamos una cuadra más. Los cruces " + nodos.join(", ") + " quedan a <b>" + textoCuadras(k) + "</b>.";
-    if (k === maximo) html += "<br>Ya todos los cruces tienen distancia.";
+
+  if (modoDijkstra === "ondas") {
+    const maximo = total - 2;
+    if (k === 0) {
+      dibujarDijkstra(cv, estado, fotoOndas(0), Object.values(s));
+      html += "Empezamos en los servicios: H (cruce " + s.H + "), E (cruce " + s.E + ") y C (cruce " + s.C + "). " +
+        "Están a <b>0 cuadras</b>.";
+    } else if (k <= maximo) {
+      const nodos = [];
+      for (let n = 0; n < NUM_NODOS; n++) if (estado.dijkstra.dist[n] === k) nodos.push(n);
+      dibujarDijkstra(cv, estado, fotoOndas(k), nodos);
+      html += "Avanzamos una cuadra más. Los cruces " + nodos.join(", ") + " quedan a <b>" + textoCuadras(k) + "</b>.";
+      if (k === maximo) html += "<br>Ya todos los cruces tienen distancia.";
+    } else {
+      dibujarDijkstra(cv, estado, fotoOndas(maximo), []);
+      html += textoFinalDijkstra();
+    }
   } else {
-    const c = buscarCalle(calleSeleccionada);
-    html += "<b>¿Para qué sirve?</b> Cada calle dañada toma la distancia más chica de sus dos cruces. " +
-      "Entre más cerca, más prioridad.<br>Ejemplo: la calle " + c.id + " une los cruces " + c.u + " y " + c.v +
-      ", así que está a " + textoCuadras(c.d) + ".";
+    const pasos = estado.dijkstra.pasos;
+    if (k === 0) {
+      const foto = fotoInicial();
+      dibujarDijkstra(cv, estado, foto, []);
+      html += "Se meten H, E y C a la cola con distancia 0. Todavía no se saca ningún cruce." +
+        "<div class='small mt-2'><b>Cola:</b> " + textoCola(foto) + "</div>";
+    } else if (k <= pasos.length) {
+      const p = pasos[k - 1];
+      dibujarDijkstra(cv, estado, p, [p.nodo]);
+      html += "Se saca de la cola el cruce <b>" + p.nodo + "</b>, el de menor distancia (<b>" + textoCuadras(p.distancia) +
+        "</b>). Su distancia ya es definitiva.<br>";
+      if (p.actualizados.length > 0) {
+        html += "Se revisan sus vecinos y mejoran: " + p.actualizados.map(function (v) {
+          return "cruce " + v + " → " + textoCuadras(p.dist[v]);
+        }).join(", ") + ".";
+      } else {
+        html += "Ningún vecino mejora (ya tenían un camino igual o más corto).";
+      }
+      html += "<div class='small mt-2'><b>Cola:</b> " + textoCola(p) + "</div>";
+    } else {
+      dibujarDijkstra(cv, estado, pasos[pasos.length - 1], []);
+      html += "La cola quedó vacía: los " + NUM_NODOS + " cruces ya tienen su distancia definitiva.<br>" + textoFinalDijkstra();
+    }
   }
-  document.getElementById("explicacionDijkstra").innerHTML = html;
+
+  const explicacion = document.getElementById("explicacionDijkstra");
+  explicacion.innerHTML = html;
+  cv.setAttribute("aria-label", "Mapa de Dijkstra. " + explicacion.textContent);
 
   document.getElementById("btnAnterior").disabled = k === 0;
   document.getElementById("btnSiguiente").disabled = k === total - 1;
+
+  pintarDatosGrafo();
 }
 
-// =====================================================
-// Prueba tu caso
-// Siempre se compara contra las 20 calles del escenario A (base)
-// =====================================================
-const EJEMPLOS = [
-  { nombre: "Bache grave junto al hospital", s: 9, f: 800, d: 0 },
-  { nombre: "Daño grave en calle sin tráfico", s: 9, f: 80, d: 6 },
-  { nombre: "Daño medio en avenida", s: 5, f: 900, d: 2 },
-  { nombre: "Grieta leve en calle tranquila", s: 2, f: 100, d: 5 }
-];
+// Recuadro con los datos del grafo y la complejidad
+function pintarDatosGrafo() {
+  const g = datosGrafo();
+  const d = estado.dijkstra;
+  const nombreGrado = { 2: "esquinas", 3: "orillas", 4: "interior" };
+  const grados = Object.keys(g.cuantosPorGrado).map(function (gr) {
+    return g.cuantosPorGrado[gr] + " de grado " + gr + " (" + nombreGrado[gr] + ")";
+  }).join(", ");
+  const fuentes = Object.values(estado.servicios).length;
+  const ramas = d.predecesor.filter(function (p) { return p !== -1; }).length;
 
-function leerCaso() {
-  return evaluarCaso(
-    parseFloat(document.getElementById("casoS").value),
-    parseInt(document.getElementById("casoF").value),
-    parseInt(document.getElementById("casoD").value),
-    ESC.A
-  );
-}
-
-function pintarCaso() {
-  const r = leerCaso();
-  document.getElementById("txtS").textContent = r.s.toFixed(1);
-  document.getElementById("txtF").textContent = r.f + " veh/h";
-  document.getElementById("txtD").textContent = textoCuadras(r.d);
-
-  // ¿qué hace el modelo comparado con usar sólo la severidad?
-  let veredicto;
-  const motivo = r.razones.length ? " porque " + r.razones.join(", ") : "";
-  if (r.lugar < r.lugarSev) {
-    veredicto = "<div class='alert alert-success py-2 mb-0'>▲ El modelo la <b>sube " + (r.lugarSev - r.lugar) +
-      " lugares</b> respecto a usar sólo la severidad" + motivo + ".</div>";
-  } else if (r.lugar > r.lugarSev) {
-    veredicto = "<div class='alert alert-warning py-2 mb-0'>▼ El modelo la <b>baja " + (r.lugar - r.lugarSev) +
-      " lugares</b> respecto a usar sólo la severidad" + motivo + ".</div>";
-  } else {
-    veredicto = "<div class='alert alert-secondary py-2 mb-0'>Queda en el mismo lugar que si sólo se usara la severidad" + motivo + ".</div>";
-  }
-
-  document.getElementById("resultadoCaso").innerHTML =
-    "<div class='d-flex justify-content-between align-items-start'>" +
-    "<div><div class='small text-muted'>Prioridad</div>" +
-    "<div class='numero-grande' style='color:" + colorPrioridad(r.Q) + "'>" + r.Q.toFixed(1) + "</div></div>" +
-    "<div class='text-end'>" + etiquetaNivel(r.nivel) + "<br><b>" + NIVELES[r.nivel].accion + "</b></div></div>" +
-    "<p class='mt-2 mb-2'>Entre las 20 calles del escenario base quedaría en el <b>lugar " + r.lugar +
-    "</b>. Si sólo se usara la severidad quedaría en el lugar " + r.lugarSev + ".</p>" + veredicto;
-
-  graficarSalida("graficaCaso", r.inferencia, r.Q);
-  pintarTablaCasos();
-}
-
-function pintarTablaCasos() {
-  if (casos.length === 0) {
-    document.getElementById("tablaCasos").innerHTML =
-      "<tr><td class='text-muted'>Todavía no guardas casos. Mueve los controles y presiona “Guardar este caso”.</td></tr>";
-    return;
-  }
-  let html = "<thead class='table-dark'><tr><th>#</th><th>Daño</th><th>Tráfico</th><th>Distancia</th>" +
-    "<th>Prioridad</th><th>Nivel</th><th>Lugar (modelo)</th><th>Lugar (sólo severidad)</th><th></th></tr></thead><tbody>";
-  casos.forEach(function (c, i) {
-    const r = evaluarCaso(c.s, c.f, c.d, ESC.A); // siempre contra el escenario base
-    html += "<tr><td>" + (i + 1) + "</td><td>" + r.s.toFixed(1) + "</td><td>" + r.f + "</td><td>" + textoCuadras(r.d) +
-      "</td><td><b>" + r.Q.toFixed(1) + "</b></td><td>" + etiquetaNivel(r.nivel) + "</td><td>" + r.lugar +
-      "</td><td>" + r.lugarSev + "</td><td><button class='btn btn-sm btn-outline-danger' onclick='borrarCaso(" + i +
-      ")'>Borrar</button></td></tr>";
-  });
-  document.getElementById("tablaCasos").innerHTML = html + "</tbody>";
-}
-
-function borrarCaso(i) {
-  casos.splice(i, 1);
-  pintarTablaCasos();
-}
-
-function ponerEjemplo(e) {
-  document.getElementById("casoS").value = e.s;
-  document.getElementById("casoF").value = e.f;
-  document.getElementById("casoD").value = e.d;
-  pintarCaso();
+  document.getElementById("datosGrafo").innerHTML =
+    "<b>Datos del grafo G = (V, E, w)</b><ul class='mb-0 ps-3'>" +
+    "<li>|V| = " + g.nodos + " cruces y |E| = " + g.aristas + " calles, todas con peso w = 1.</li>" +
+    "<li>Cruces: " + grados + ". Suma de grados = " + g.sumaGrados + " = 2|E| (lema del apretón de manos).</li>" +
+    "<li>Diámetro = " + g.diametro + " cuadras. Con pesos 1, la distancia entre dos cruces es " +
+    "|Δfila| + |Δcolumna| (distancia Manhattan), y Dijkstra da lo mismo que BFS.</li>" +
+    "<li>Complejidad con montículo binario: O((V + E) log V). En este escenario hubo " + d.inserciones +
+    " inserciones y " + d.inserciones + " extracciones; " + (d.inserciones - NUM_NODOS) + " entradas viejas se descartaron.</li>" +
+    "<li>Las líneas azules forman un <b>bosque</b> de " + fuentes + " árboles de caminos mínimos (uno por servicio): " +
+    g.nodos + " cruces − " + fuentes + " raíces = " + ramas + " aristas, sin ciclos.</li></ul>";
 }
 
 // =====================================================
@@ -361,9 +462,28 @@ function ponerEjemplo(e) {
 function pintarGraficas() {
   document.getElementById("tituloQ").textContent = "Prioridad de cada calle (escenario " + escenarioActual + ")";
   graficarQ(estado);
-  graficarRanking(estado);
+  graficarLugares(estado);
   graficarEscenarios(ESC.A, ESC.B, ESC.C);
   graficarFunciones(document.getElementById("selVariable").value);
+
+  const inv = contarInversiones(estado.calles);
+  document.getElementById("textoInversiones").innerHTML =
+    "De los C(20, 2) = " + inv.pares + " pares de calles, <b>" + inv.inversiones + "</b> quedan en distinto orden " +
+    "con el modelo que con sólo la severidad (inversiones). τ de Kendall = " + inv.tau.toFixed(2) +
+    " (1 = mismo orden, 0 = sin relación, −1 = orden al revés).";
+}
+
+// =====================================================
+// Pruebas automáticas (se muestran al final de la página)
+// =====================================================
+function mostrarPruebas(resultados) {
+  const correctas = resultados.filter(function (r) { return r.ok; }).length;
+  document.getElementById("resumenPruebas").innerHTML =
+    "Pruebas automáticas del programa: <b>" + correctas + " de " + resultados.length + "</b> correctas " +
+    (correctas === resultados.length ? "✔" : "✘");
+  document.getElementById("listaPruebas").innerHTML = resultados.map(function (r) {
+    return "<li class='" + (r.ok ? "text-success" : "text-danger") + "'>" + (r.ok ? "✔ " : "✘ FALLA: ") + r.nombre + "</li>";
+  }).join("");
 }
 
 // =====================================================
@@ -371,6 +491,13 @@ function pintarGraficas() {
 // =====================================================
 document.querySelectorAll(".escenario-card").forEach(function (t) {
   t.addEventListener("click", function () { seleccionarEscenario(t.dataset.escenario); });
+  // con teclado: Enter o espacio
+  t.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      seleccionarEscenario(t.dataset.escenario);
+    }
+  });
 });
 
 document.getElementById("btnContinuar").addEventListener("click", irAExplorar);
@@ -387,12 +514,27 @@ document.querySelectorAll("#pestanas .nav-link").forEach(function (a) {
 
 document.getElementById("mapa").addEventListener("click", function (e) {
   const id = calleEnClic(this, e, estado);
-  if (id !== null) seleccionarCalle(id);
+  if (id === null) return;
+  seleccionarCalle(id);
+  // en celular la ficha queda abajo del mapa: se baja hasta ella
+  if (window.innerWidth < 992) {
+    document.getElementById("ficha").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 });
 
 document.getElementById("tablaOrden").addEventListener("click", function (e) {
   const fila = e.target.closest("tr[data-id]");
-  if (fila) seleccionarCalle(parseInt(fila.dataset.id));
+  if (!fila) return;
+  const id = parseInt(fila.dataset.id);
+  const conBoton = e.target.closest("button") !== null;
+  seleccionarCalle(id);
+  // la tabla se vuelve a dibujar: se regresa el foco al botón para no perderlo con el teclado
+  if (conBoton) document.querySelector("#tablaOrden tr[data-id='" + id + "'] button").focus();
+});
+
+document.getElementById("ficha").addEventListener("click", function (e) {
+  const boton = e.target.closest("[data-ir]");
+  if (boton) mostrarPestana(boton.dataset.ir);
 });
 
 document.getElementById("selCalle").addEventListener("change", function (e) {
@@ -404,22 +546,12 @@ document.getElementById("btnSiguiente").addEventListener("click", function () { 
 document.getElementById("btnAnterior").addEventListener("click", function () { pasoDijkstra--; pintarDijkstra(); });
 document.getElementById("btnReiniciar").addEventListener("click", function () { pasoDijkstra = 0; pintarDijkstra(); });
 
-["casoS", "casoF", "casoD"].forEach(function (id) {
-  document.getElementById(id).addEventListener("input", pintarCaso);
-});
-
-document.getElementById("btnAgregar").addEventListener("click", function () {
-  const r = leerCaso();
-  casos.push({ s: r.s, f: r.f, d: r.d });
-  pintarTablaCasos();
-});
-
-document.getElementById("ejemplos").innerHTML = EJEMPLOS.map(function (e, i) {
-  return "<button class='btn btn-sm btn-outline-secondary' data-ej='" + i + "'>" + e.nombre + "</button>";
-}).join("");
-document.getElementById("ejemplos").addEventListener("click", function (e) {
-  const b = e.target.closest("button[data-ej]");
-  if (b) ponerEjemplo(EJEMPLOS[parseInt(b.dataset.ej)]);
+document.querySelectorAll("input[name='modoDijkstra']").forEach(function (r) {
+  r.addEventListener("change", function () {
+    modoDijkstra = r.value;
+    pasoDijkstra = 0;
+    pintarDijkstra();
+  });
 });
 
 document.getElementById("selVariable").addEventListener("change", function (e) {
@@ -435,6 +567,8 @@ dibujarMini(document.getElementById("miniC"), ESC.C);
 dibujarLeyendas();
 seleccionarEscenario("A");
 document.getElementById("indicador1").classList.add("actual");
+document.getElementById("rangoMin").textContent = "Q = " + centroideEtiqueta("baja").toFixed(1);
+document.getElementById("rangoMax").textContent = "Q = " + centroideEtiqueta("critica").toFixed(1);
 
-// Las pruebas se ejecutan en la consola del navegador (F12)
-ejecutarPruebas();
+// Las pruebas se muestran al final de la página y en la consola (F12)
+mostrarPruebas(ejecutarPruebas());
