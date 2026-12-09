@@ -24,39 +24,42 @@ function unDecimal(x) {
   return Math.round(x * 10) / 10;
 }
 
-// Conjunto agregado y centroide (sirve para una calle o para un caso)
-function graficarSalida(id, inferencia, Q) {
-  const qs = [];
-  for (let q = 0; q <= 100; q++) qs.push(q);
+// Eje de pertenencia: de 0 a 1, marcando 0, 0.5 y 1
+const EJE_PERTENENCIA = { min: 0, max: 1, ticks: { stepSize: 0.5 } };
 
+// Conjunto agregado y centroide (sirve para una calle o para un caso).
+// El eje x es numérico (0 a 100) para que las marcas sean 0, 20, 40, ... 100.
+function graficarSalida(id, inferencia, Q) {
   crearGrafica(id, {
     type: "line",
     data: {
-      labels: qs,
       datasets: [
         {
           label: "Reglas juntas",
-          data: inferencia.agregado,
+          data: inferencia.agregado.map(function (mu, q) { return { x: q, y: mu }; }),
           borderColor: "rgba(255, 99, 132, 1)",
           backgroundColor: "rgba(255, 99, 132, 0.3)",
           fill: true,
-          pointRadius: 0
+          pointRadius: 0,
+          clip: false // que no se corte la línea cuando vale 1
         },
         {
           // línea vertical en el centroide
-          type: "bar",
           label: "Centroide Q = " + Q.toFixed(1),
-          data: qs.map(function (q) { return Math.round(Q) === q ? 1.05 : null; }),
-          backgroundColor: "black",
-          barThickness: 2
+          data: [{ x: Q, y: 0 }, { x: Q, y: 1 }],
+          borderColor: "black",
+          borderWidth: 2,
+          pointRadius: 0,
+          clip: false
         }
       ]
     },
     options: {
       animation: false,
+      maintainAspectRatio: false, // el alto lo da la caja (.grafica-salida), así se lee bien en celular
       scales: {
-        x: { offset: false, title: { display: true, text: "prioridad Q" }, ticks: { maxTicksLimit: 6 } },
-        y: { min: 0, max: 1.05, title: { display: true, text: "pertenencia" }, ticks: { maxTicksLimit: 3 } }
+        x: { type: "linear", min: 0, max: 100, title: { display: true, text: "prioridad Q" }, ticks: { stepSize: 20 } },
+        y: Object.assign({ title: { display: true, text: "pertenencia" } }, EJE_PERTENENCIA)
       },
       plugins: { legend: { labels: { boxWidth: 12 } } }
     }
@@ -69,6 +72,8 @@ const MAX_BARRAS = 30;
 // Barras con la Q de cada calle (si son muchas, sólo las más urgentes)
 function graficarQ(esc) {
   const ranking = esc.ranking.slice(0, MAX_BARRAS);
+  // alto según el número de barras, para que se lean todos los nombres (también en celular)
+  document.getElementById("cajaGraficaQ").style.height = (ranking.length * 22 + 50) + "px";
   crearGrafica("graficaQ", {
     type: "bar",
     data: {
@@ -84,7 +89,8 @@ function graficarQ(esc) {
     options: {
       indexAxis: "y",
       animation: false,
-      scales: { x: { min: 0, max: 100 } },
+      maintainAspectRatio: false,
+      scales: { x: { min: 0, max: 100 }, y: { ticks: { autoSkip: false } } },
       plugins: { legend: { display: false } }
     }
   });
@@ -109,7 +115,7 @@ function graficarLugares(esc) {
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { title: { display: true, text: "calle" } },
+        x: { title: { display: true, text: "calle" }, ticks: { autoSkip: false, maxRotation: 0, font: { size: 10 } } },
         y: { title: { display: true, text: "azul = sube · rosa = baja" }, ticks: { stepSize: 2 } }
       }
     }
@@ -156,21 +162,23 @@ function graficarFunciones(clave) {
   crearGrafica("graficaFunciones", {
     type: "line",
     data: {
-      labels: xs.map(function (x) { return Math.round(x); }),
       datasets: Object.keys(v.etiquetas).map(function (et, i) {
         return {
           label: et === "critica" ? "crítica" : et,
-          data: xs.map(function (x) { return trapecio(x, v.etiquetas[et]); }),
+          data: xs.map(function (x) { return { x: x, y: trapecio(x, v.etiquetas[et]) }; }),
           borderColor: colores[i],
-          pointRadius: 0
+          pointRadius: 0,
+          clip: false
         };
       })
     },
     options: {
       animation: false,
       scales: {
-        x: { title: { display: true, text: v.nombre }, ticks: { maxTicksLimit: 6 } },
-        y: { min: 0, max: 1.05 }
+        // eje numérico: marcas parejas (0, 2, 4, ... 10 o 0, 200, ... 1000) e incluye el máximo
+        x: { type: "linear", min: v.min, max: v.max, title: { display: true, text: v.nombre },
+          ticks: { stepSize: (v.max - v.min) / 5 } },
+        y: EJE_PERTENENCIA
       }
     }
   });

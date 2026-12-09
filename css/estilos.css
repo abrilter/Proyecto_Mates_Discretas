@@ -243,7 +243,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #888;
+  color: #6c757d;
 }
 
 .separador-o::before,
@@ -285,7 +285,7 @@ body {
 
 .entrada-cola.vieja {
   background-color: #e9ecef;
-  color: #6c757d;
+  color: #495057;
   text-decoration: line-through;
 }
 
@@ -373,10 +373,6 @@ button.paso-wizard.actual:disabled {
   padding: 6px 0 6px 16px;
 }
 
-.pasos-intro .circulo-paso {
-  background-color: #0d6efd;
-}
-
 .red-ejemplo {
   width: 260px;
   max-width: 100%;
@@ -447,4 +443,57 @@ button.paso-wizard.actual:disabled {
     transform: rotate(90deg);
     line-height: 1;
   }
+}
+
+/* ---------- Ajustes de la auditoría de interfaz ---------- */
+
+/* Etiqueta de nivel: el fondo lo pone app.js con la escala de prioridad; texto oscuro para que se lea */
+.etiqueta-nivel {
+  color: #212529;
+}
+
+/* Número de cruce en la leyenda de Dijkstra (igual al del mapa) */
+.numero-cruce {
+  display: inline-block;
+  font-size: 11px;
+  color: #495057;
+  background-color: white;
+  border: 1px solid #ccc;
+  padding: 0 3px;
+  margin-right: 3px;
+}
+
+/* Camino provisional (línea naranja punteada) en la leyenda */
+.tramo-punteado {
+  height: 0;
+  border-top: 3px dashed #fd7e14;
+  border-radius: 0;
+}
+
+/* Gráficas del conjunto difuso: alto fijo para que se lean también en celular */
+.grafica-salida {
+  height: 240px;
+}
+
+/* Pestañas: en celular se desplazan de lado en vez de partirse en renglones */
+#pestanas {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+#pestanas .nav-link {
+  white-space: nowrap;
+}
+
+/* Al cambiar de vista el foco pasa al título; no se le dibuja recuadro */
+h1[tabindex="-1"]:focus,
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* En celular el botón de volver baja a otro renglón en lugar de apretar el título */
+.barra-escenario {
+  flex-wrap: wrap;
+  gap: 8px;
 }

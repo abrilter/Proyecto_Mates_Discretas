@@ -46,9 +46,18 @@ function leerCSV(texto) {
 }
 
 // "12.5" -> 12.5 ; "" -> null ; "12a" -> NaN
+// Sólo se aceptan números decimales con punto (no "Infinity", "1e3" ni "0x10")
 function leerNumero(texto) {
   if (texto === "") return null;
-  return Number(texto.replace(/\s/g, ""));
+  const limpio = texto.replace(/\s/g, "");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(limpio)) return NaN;
+  return Number(limpio);
+}
+
+// Aviso de una fila con más valores que columnas (casi siempre es una coma decimal)
+function textoDeMas(fila, columnas) {
+  return "tiene " + fila.campos + " valores pero el encabezado tiene " + columnas + " columnas. " +
+    "Si usaste coma decimal (5,3), cámbiala por punto (5.3) o separa las columnas con punto y coma.";
 }
 
 // Agrega un mensaje sin pasar del máximo
@@ -97,7 +106,10 @@ function validarDatos(textoNodos, textoCalles) {
     const servicio = t.servicio.toLowerCase();
     let bien = true;
     if (fila.campos < COLUMNAS_NODOS.length - 1) {
-      agregarMensaje(errores, donde + "tiene " + fila.campos + " valores y se esperaban " + csvN.encabezados.length + ".");
+      agregarMensaje(errores, donde + "tiene " + fila.campos + " valores y se esperaban al menos 3 (id, x, y).");
+      bien = false;
+    } else if (fila.campos > csvN.encabezados.length) {
+      agregarMensaje(errores, donde + textoDeMas(fila, csvN.encabezados.length));
       bien = false;
     }
     if (t.id === "") { agregarMensaje(errores, donde + "falta el id."); bien = false; }
@@ -120,7 +132,7 @@ function validarDatos(textoNodos, textoCalles) {
 
   // ---------- calles ----------
   const calles = [];
-  const idsCalles = {};
+  const idsCalles = {}; // con el id ya convertido: "1" y "01" son la misma calle
   for (const fila of csvC.filas) {
     const t = fila.valores;
     const donde = "calles.csv, línea " + fila.linea + " (calle " + (t.id || "sin id") + "): ";
@@ -128,10 +140,15 @@ function validarDatos(textoNodos, textoCalles) {
     const severidad = leerNumero(t.severidad);
     const flujo = leerNumero(t.flujo);
     const costo = leerNumero(t.costo);
+    const idCalle = /^\d+$/.test(t.id) ? Number(t.id) : t.id; // los ids numéricos se guardan como número
     let bien = true;
+    if (fila.campos > csvC.encabezados.length) {
+      agregarMensaje(errores, donde + textoDeMas(fila, csvC.encabezados.length));
+      bien = false;
+    }
     if (t.id === "") { agregarMensaje(errores, donde + "falta el id."); bien = false; }
     else if (CARACTERES_PROHIBIDOS.test(t.id)) { agregarMensaje(errores, donde + "el id no puede tener los caracteres < > comillas ni &."); bien = false; }
-    else if (idsCalles[t.id]) { agregarMensaje(errores, donde + "el id está repetido."); bien = false; }
+    else if (idsCalles[idCalle]) { agregarMensaje(errores, donde + "el id está repetido (" + idsCalles[idCalle] + " ya se usó)."); bien = false; }
     if (posicionDe[t.u] === undefined) { agregarMensaje(errores, donde + "el nodo u = \"" + t.u + "\" no existe en nodos.csv."); bien = false; }
     if (posicionDe[t.v] === undefined) { agregarMensaje(errores, donde + "el nodo v = \"" + t.v + "\" no existe en nodos.csv."); bien = false; }
     if (t.u !== "" && t.u === t.v) { agregarMensaje(errores, donde + "u y v son el mismo nodo (" + t.u + ")."); bien = false; }
@@ -145,9 +162,12 @@ function validarDatos(textoNodos, textoCalles) {
     if (costo !== null && isNaN(costo)) { agregarMensaje(errores, donde + "costo no es un número (\"" + t.costo + "\")."); bien = false; }
     if (severidad !== null && flujo === null) { agregarMensaje(errores, donde + "tiene severidad pero le falta el flujo."); bien = false; }
     if (!bien) continue;
-    idsCalles[t.id] = true;
+    if (severidad === null && flujo !== null) {
+      agregarMensaje(avisos, donde + "tiene flujo pero no severidad: se toma como calle en buen estado (sólo sirve para las distancias).");
+    }
+    idsCalles[idCalle] = t.id;
     calles.push({
-      id: /^\d+$/.test(t.id) ? Number(t.id) : t.id,
+      id: idCalle,
       u: posicionDe[t.u], v: posicionDe[t.v], uId: t.u, vId: t.v,
       longitud: longitud, severidad: severidad, flujo: flujo, costo: costo,
       danada: severidad !== null // sin severidad = calle en buen estado (sólo sirve para el grafo)

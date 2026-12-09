@@ -22,24 +22,19 @@
       <div class="linea-paso"></div>
       <button type="button" class="paso-wizard" id="indicador2" data-paso="2"><span class="circulo-paso">2</span> Elegir escenario</button>
       <div class="linea-paso"></div>
-      <button type="button" class="paso-wizard" id="indicador3" data-paso="3"><span class="circulo-paso">3</span> <span id="textoPaso3">Explorar resultados</span></button>
+      <button type="button" class="paso-wizard" id="indicador3" data-paso="3"><span class="circulo-paso">3</span> Explorar resultados</button>
     </nav>
 
     <!-- ===================== INTRODUCCIÓN ===================== -->
     <div id="vistaInicio">
-      <h1 class="h2">Priorización de reparación de vialidades</h1>
-      <p class="text-muted">
-        ¿Qué calle dañada se debe reparar primero? El programa le da a cada calle una prioridad Q (escala de 0 a 100)
-        según qué tan dañada está (severidad), cuánto tráfico tiene (flujo) y qué tan cerca está de un hospital, escuela
-        o centro (proximidad).
-      </p>
+      <h1 class="h2 mb-3">Priorización de reparación de vialidades</h1>
 
       <!-- a) El problema -->
       <div class="card mb-3">
         <div class="card-body">
           <h2 class="h5">El problema</h2>
           <p class="mb-0">
-            Los municipios deben decidir qué calles reparar primero con recursos limitados. La gravedad del bache
+            Los municipios deben decidir qué calles reparar primero con recursos limitados. La severidad del daño
             no basta: también importan el flujo vehicular y la cercanía a hospitales, escuelas y al centro.
           </p>
         </div>
@@ -52,6 +47,10 @@
           <blockquote class="pregunta-grande mb-0">
             ¿Cómo combinar la estructura de la red vial con criterios imprecisos para ordenar las calles por prioridad?
           </blockquote>
+          <p class="mt-3 mb-0">
+            <b>Objetivo:</b> calcular una prioridad Q para 20 calles dañadas combinando distancias mínimas en un grafo
+            con reglas difusas, y comparar ese orden con el que se obtiene usando sólo la severidad.
+          </p>
         </div>
       </div>
 
@@ -82,36 +81,24 @@
         </div>
       </div>
 
-      <div class="row g-3 mb-3">
-        <!-- d) La red de ejemplo -->
-        <div class="col-lg-7">
-          <div class="card h-100">
-            <div class="card-body">
-              <h2 class="h5">La red de ejemplo</h2>
-              <div class="d-flex flex-wrap align-items-center gap-3">
-                <canvas id="redEjemplo" class="red-ejemplo" width="260" height="260" role="img"
-                  aria-label="Cuadrícula de 5 por 5 cruces con las 20 calles dañadas en rojo, el hospital arriba a la izquierda, la escuela en el centro y el centro abajo a la derecha"></canvas>
-                <ul class="mb-0">
-                  <li><b>25</b> cruces</li>
-                  <li><b>40</b> calles</li>
-                  <li><b>20</b> calles dañadas (en rojo)</li>
-                  <li>Datos sintéticos (semilla 2026)</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- e) Objetivo -->
-        <div class="col-lg-5">
-          <div class="card h-100">
-            <div class="card-body">
-              <h2 class="h5">Objetivo</h2>
-              <p class="mb-0">
-                Calcular una prioridad Q para 20 calles dañadas combinando distancias mínimas en un grafo con reglas
-                difusas, y comparar ese orden con el que se obtiene usando sólo la severidad.
-              </p>
-            </div>
+      <!-- d) La red de ejemplo -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h5">La red de ejemplo</h2>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <canvas id="redEjemplo" class="red-ejemplo" width="260" height="260" role="img"
+              aria-label="Cuadrícula de 5 por 5 cruces con las 20 calles dañadas en gris oscuro, el hospital arriba a la izquierda, la escuela en el centro y el centro abajo a la derecha"></canvas>
+            <ul class="mb-0">
+              <li><b>25</b> cruces</li>
+              <li><b>40</b> calles</li>
+              <li><b>20</b> calles dañadas <span class="tramo" style="background:#343a40"></span></li>
+              <li>Datos sintéticos (semilla 2026)</li>
+              <li class="mt-1">
+                <canvas data-icono="H" width="44" height="44" class="icono-leyenda" aria-hidden="true"></canvas> Hospital
+                <canvas data-icono="E" width="44" height="44" class="icono-leyenda ms-2" aria-hidden="true"></canvas> Escuela
+                <canvas data-icono="C" width="44" height="44" class="icono-leyenda ms-2" aria-hidden="true"></canvas> Centro
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -120,20 +107,11 @@
       <div class="card mb-3">
         <div class="card-body">
           <h2 class="h5">¿Qué puedes hacer en esta página?</h2>
-          <ol class="pasos-intro row g-3 list-unstyled mb-0 mt-1">
-            <li class="col-md-4 d-flex gap-2">
-              <span class="circulo-paso flex-shrink-0">1</span>
-              <span>Elegir un escenario (A, B o C).</span>
-            </li>
-            <li class="col-md-4 d-flex gap-2">
-              <span class="circulo-paso flex-shrink-0">2</span>
-              <span>Explorar el mapa, el cálculo, Dijkstra paso a paso y las gráficas.</span>
-            </li>
-            <li class="col-md-4 d-flex gap-2">
-              <span class="circulo-paso flex-shrink-0">3</span>
-              <span>Probar tu propio caso.</span>
-            </li>
-          </ol>
+          <ul class="mb-0">
+            <li>Elegir un escenario (A, B o C) y explorar el mapa, el cálculo, Dijkstra paso a paso y las gráficas.</li>
+            <li>Probar tu propio caso: mueves la severidad, el flujo y la distancia de una calle y ves su prioridad.</li>
+            <li>Usar tus propios datos: cargas tu red en archivos CSV y ves qué calles salen más urgentes.</li>
+          </ul>
         </div>
       </div>
 
@@ -146,39 +124,49 @@
       <div class="text-end">
         <button id="btnComenzar" class="btn btn-primary btn-lg">Comenzar →</button>
       </div>
+
+      <!-- Pruebas automáticas -->
+      <details class="panel-pruebas mt-5 small">
+        <summary id="resumenPruebas">Pruebas automáticas del programa</summary>
+        <ul class="mb-0 mt-2" id="listaPruebas"></ul>
+      </details>
     </div> <!-- fin vistaInicio -->
 
     <!-- ===================== PASO 1: Escenario ===================== -->
     <div id="vistaEscenario" style="display: none;">
-      <a href="#" id="lnkIntro" class="small d-inline-block mb-2">← Volver a la introducción</a>
-      <h2 class="h4">Paso 2: Elige un escenario</h2>
+      <h2 class="h4">Elige un escenario</h2>
       <p class="text-muted">Da clic en una tarjeta (o usa Tab y Enter). Si es la primera vez, empieza con el A.</p>
       <div class="row g-3 mb-3" id="tarjetasEscenario">
         <div class="col-md-4">
-          <div class="escenario-card" data-escenario="A" tabindex="0" role="button" aria-pressed="false">
+          <div class="escenario-card" data-escenario="A" tabindex="0" role="button" aria-pressed="false" aria-labelledby="tituloA" aria-describedby="descA">
             <canvas class="mini" id="miniA" width="220" height="220" role="img"
               aria-label="Mapa pequeño del escenario A: las 20 calles dañadas con los servicios en su lugar original"></canvas>
-            <h3 class="h5 mt-2">A · Datos base</h3>
-            <p class="small mb-0">Las 20 calles dañadas con sus datos originales. Sirve para comparar.</p>
+            <h3 class="h5 mt-2" id="tituloA">A · Datos base</h3>
+            <p class="small mb-0" id="descA">Las 20 calles dañadas con sus datos originales. Sirve para comparar.</p>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="escenario-card" data-escenario="B" tabindex="0" role="button" aria-pressed="false">
+          <div class="escenario-card" data-escenario="B" tabindex="0" role="button" aria-pressed="false" aria-labelledby="tituloB" aria-describedby="descB">
             <canvas class="mini" id="miniB" width="220" height="220" role="img"
               aria-label="Mapa pequeño del escenario B: en azul las 5 calles con 30 % más tráfico"></canvas>
-            <h3 class="h5 mt-2">B · Más tráfico</h3>
-            <p class="small mb-0">Las 5 calles en azul reciben 30 % más tráfico. ¿Suben de prioridad?</p>
+            <h3 class="h5 mt-2" id="tituloB">B · Más tráfico</h3>
+            <p class="small mb-0" id="descB">Las 5 calles en azul reciben 30 % más flujo (tráfico). ¿Suben de prioridad?</p>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="escenario-card" data-escenario="C" tabindex="0" role="button" aria-pressed="false">
+          <div class="escenario-card" data-escenario="C" tabindex="0" role="button" aria-pressed="false" aria-labelledby="tituloC" aria-describedby="descC">
             <canvas class="mini" id="miniC" width="220" height="220" role="img"
               aria-label="Mapa pequeño del escenario C: una flecha muestra que el hospital pasa de la esquina superior izquierda a la superior derecha"></canvas>
-            <h3 class="h5 mt-2">C · Hospital movido</h3>
-            <p class="small mb-0">El hospital se cambia a la otra esquina. ¿Qué calles cambian?</p>
+            <h3 class="h5 mt-2" id="tituloC">C · Hospital movido</h3>
+            <p class="small mb-0" id="descC">El hospital se cambia a la otra esquina. ¿Qué calles cambian?</p>
           </div>
         </div>
       </div>
+
+      <p class="small text-muted mb-3">
+        En los mapas: <span class="tramo degradado"></span> calle dañada (amarillo = menos urgente, rojo = más urgente) ·
+        <span class="tramo" style="background:#0d6efd"></span> calles con más flujo en B.
+      </p>
 
       <div id="previaEscenario" class="alert alert-light border" aria-live="polite"></div>
       <div class="text-end">
@@ -190,7 +178,7 @@
       <div class="caso-card d-flex flex-wrap justify-content-between align-items-center gap-3" id="tarjetaCaso">
         <div>
           <h3 class="h5 mb-1">Prueba tu propio caso</h3>
-          <p class="small mb-0">Escribe severidad, flujo y distancia de una calle y mira qué prioridad le da el modelo.</p>
+          <p class="small mb-0">Mueve la severidad, el flujo y la distancia de una calle y mira qué prioridad le da el modelo.</p>
         </div>
         <button class="btn btn-success btn-lg">Probar un caso →</button>
       </div>
@@ -208,7 +196,7 @@
 
       <div class="barra-escenario bg-dark d-flex justify-content-between align-items-center mb-3">
         <h2 class="h4 mb-0">Usar mis propios datos</h2>
-        <button id="btnVolverDatos" class="btn btn-light">← Volver al inicio</button>
+        <button id="btnVolverDatos" class="btn btn-light">← Volver a elegir escenario</button>
       </div>
 
       <div class="contenido-pestana border-top">
@@ -308,27 +296,24 @@
 
       <!-- barra del escenario elegido (separa bien del paso 1) -->
       <div class="barra-escenario d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <div class="small">Paso 3: Explorar resultados</div>
-          <h2 class="h4 mb-0" id="tituloEscenario"></h2>
-        </div>
-        <button id="btnCambiar" class="btn btn-light">← Cambiar escenario</button>
+        <h2 class="h4 mb-0" id="tituloEscenario"></h2>
+        <button id="btnCambiar" class="btn btn-light">← Volver a elegir escenario</button>
       </div>
 
       <div id="descEscenario" class="alert alert-info"></div>
 
     <!-- ===================== Pestañas ===================== -->
     <ul class="nav nav-tabs" id="pestanas" role="tablist">
-      <li class="nav-item" role="presentation"><a class="nav-link active" href="#" role="tab" aria-controls="pestana-mapa" data-pestana="mapa">Mapa y prioridades</a></li>
-      <li class="nav-item" role="presentation"><a class="nav-link" href="#" role="tab" aria-controls="pestana-calculo" data-pestana="calculo">¿Cómo se calcula?</a></li>
-      <li class="nav-item" role="presentation"><a class="nav-link" href="#" role="tab" aria-controls="pestana-dijkstra" data-pestana="dijkstra">Dijkstra paso a paso</a></li>
-      <li class="nav-item" role="presentation"><a class="nav-link" href="#" role="tab" aria-controls="pestana-graficas" data-pestana="graficas">Gráficas</a></li>
+      <li class="nav-item" role="presentation"><a id="tab-mapa" class="nav-link active" href="#" role="tab" aria-controls="pestana-mapa" data-pestana="mapa">Mapa y prioridades</a></li>
+      <li class="nav-item" role="presentation"><a id="tab-calculo" class="nav-link" href="#" role="tab" aria-controls="pestana-calculo" data-pestana="calculo">¿Cómo se calcula?</a></li>
+      <li class="nav-item" role="presentation"><a id="tab-dijkstra" class="nav-link" href="#" role="tab" aria-controls="pestana-dijkstra" data-pestana="dijkstra">Dijkstra paso a paso</a></li>
+      <li class="nav-item" role="presentation"><a id="tab-graficas" class="nav-link" href="#" role="tab" aria-controls="pestana-graficas" data-pestana="graficas">Gráficas</a></li>
     </ul>
 
     <div class="contenido-pestana">
 
       <!-- ---------- Mapa y prioridades ---------- -->
-      <div class="pestana" id="pestana-mapa" role="tabpanel">
+      <div class="pestana" id="pestana-mapa" role="tabpanel" aria-labelledby="tab-mapa">
         <div class="row g-4">
           <div class="col-lg-7">
             <canvas id="mapa" class="mapa" width="560" height="560" role="img"
@@ -359,7 +344,7 @@
       </div>
 
       <!-- ---------- Cálculo ---------- -->
-      <div class="pestana" id="pestana-calculo" role="tabpanel">
+      <div class="pestana" id="pestana-calculo" role="tabpanel" aria-labelledby="tab-calculo">
         <div class="d-flex align-items-center gap-2 mb-3">
           <label for="selCalle" class="form-label mb-0"><b>Calle:</b></label>
           <select id="selCalle" class="form-select" style="max-width: 220px;"></select>
@@ -380,7 +365,7 @@
           </div>
           <div class="col-md-6 col-lg-3">
             <h3 class="h6"><span class="badge bg-primary">4</span> Resultado</h3>
-            <div class="grafica"><canvas id="graficaSalida" height="230" role="img"
+            <div class="grafica grafica-salida"><canvas id="graficaSalida" role="img"
               aria-label="Conjunto difuso que resulta de juntar las reglas y línea vertical en el centroide"></canvas></div>
             <p class="small text-muted mt-1">Se juntan las reglas (máximo) y se toma el centro de la figura (centroide).</p>
           </div>
@@ -392,6 +377,9 @@
             Cada variable tiene 3 etiquetas, así que hay 3 · 3 · 3 = 27 combinaciones (regla del producto).
             Las 15 reglas forman una <b>partición</b> del producto cartesiano S × F × P: cada combinación
             cae en exactamente una regla. En amarillo, las reglas que se activan para la calle elegida.
+            Una regla que no menciona una variable (como R1, que no menciona la proximidad) no se recorta por ella:
+            vale lo mismo en sus tres columnas. “Baja o media” se calcula sumando los dos grados (sin pasar de 1),
+            o sea, es lo mismo que “no alta”.
           </p>
           <div class="row g-3" id="tablaReglas"></div>
         </details>
@@ -401,10 +389,12 @@
           <ul class="small mt-2 mb-0">
             <li><b>Q nunca llega a 0 ni a 100.</b> Por el centroide, el valor más bajo posible es
               <span id="rangoMin"></span> y el más alto <span id="rangoMax"></span>.</li>
-            <li><b>Q no siempre sube cuando sube una entrada.</b> Entre "flujo medio" y "flujo alto" ninguna de las dos
-              etiquetas vale 1, y la regla más fuerte se activa menos. Por eso en el escenario B las calles 12 y 13 bajan
-              un poco aunque tienen más tráfico (siguen siendo críticas).</li>
-            <li><b>La proximidad "baja" casi no se usa.</b> Con tres servicios ninguna calle queda a más de 3 cuadras,
+            <li><b>Q no siempre sube cuando sube una entrada.</b> Es una propiedad del método Mamdani clásico (Y = mínimo,
+              juntar = máximo, centroide): cuando la regla más fuerte se debilita, otra más débil mueve el centroide.
+              Con los controles de “Prueba tu caso”, más flujo puede bajar Q hasta 5.4 puntos (severidad 7.5 a 2 cuadras:
+              con 500 veh/h da 77.0 y con 650 da 71.6), y más severidad o estar más cerca, hasta 3 puntos.
+              En los datos pasa con las calles 12 y 13 del escenario B.</li>
+            <li><b>La proximidad “baja” casi no se usa.</b> Con tres servicios ninguna calle queda a más de 3 cuadras,
               así que p ≥ 62.5 en los tres escenarios.</li>
             <li><b>Todas las calles pesan 1 cuadra</b>, por eso Dijkstra da lo mismo que BFS. Si las calles tuvieran
               longitudes o tiempos distintos, sólo habría que cambiar el peso y Dijkstra seguiría funcionando.</li>
@@ -415,7 +405,7 @@
       </div>
 
       <!-- ---------- Dijkstra ---------- -->
-      <div class="pestana" id="pestana-dijkstra" role="tabpanel">
+      <div class="pestana" id="pestana-dijkstra" role="tabpanel" aria-labelledby="tab-dijkstra">
         <div class="row g-4">
           <div class="col-lg-7">
             <canvas id="mapaDijkstra" class="mapa" width="560" height="560" role="img" aria-label="Mapa de Dijkstra"></canvas>
@@ -434,8 +424,8 @@
             </div>
             <p id="textoModoDijkstra"></p>
             <div class="d-flex gap-2 mb-3">
-              <button id="btnAnterior" class="btn btn-secondary">◀ Anterior</button>
-              <button id="btnSiguiente" class="btn btn-primary flex-fill">Siguiente ▶</button>
+              <button id="btnAnterior" class="btn btn-secondary">◀&#xFE0E; Anterior</button>
+              <button id="btnSiguiente" class="btn btn-primary flex-fill">Siguiente ▶&#xFE0E;</button>
               <button id="btnReiniciar" class="btn btn-outline-secondary">Reiniciar</button>
             </div>
             <div id="explicacionDijkstra" class="alert alert-warning" aria-live="polite"></div>
@@ -445,9 +435,11 @@
                 <span><span class="nodo" style="background:#bbddff">0</span> Distancia definitiva</span>
                 <span id="leyendaCola"><span class="nodo" style="background:#ffd8a8">2</span> En la cola (provisional)</span>
                 <span><span class="nodo" style="background:white;color:#555">?</span> Sin alcanzar</span>
+                <span><span class="numero-cruce">17</span> Número del cruce</span>
               </div>
               <div class="leyenda-fila">
                 <span><span class="tramo" style="background:#3399ff"></span> Bosque de caminos mínimos (de qué cruce llegó cada uno)</span>
+                <span id="leyendaProvisional"><span class="tramo tramo-punteado"></span> Camino provisional (todavía en la cola)</span>
               </div>
             </div>
             <div id="datosGrafo" class="datos-grafo small mt-3"></div>
@@ -456,11 +448,11 @@
       </div>
 
       <!-- ---------- Gráficas ---------- -->
-      <div class="pestana" id="pestana-graficas" role="tabpanel">
+      <div class="pestana" id="pestana-graficas" role="tabpanel" aria-labelledby="tab-graficas">
         <div class="row g-4">
           <div class="col-lg-6">
             <h3 class="h6" id="tituloQ">Prioridad de cada calle</h3>
-            <div class="grafica"><canvas id="graficaQ" height="300" role="img"
+            <div class="grafica" id="cajaGraficaQ"><canvas id="graficaQ" role="img"
               aria-label="Barras con la prioridad Q de cada calle, de la más urgente a la menos urgente"></canvas></div>
           </div>
           <div class="col-lg-6">
@@ -499,17 +491,17 @@
 
       <div class="barra-escenario bg-success d-flex justify-content-between align-items-center mb-3">
         <h2 class="h4 mb-0">Prueba tu propio caso</h2>
-        <button id="btnVolverCaso" class="btn btn-light">← Volver al inicio</button>
+        <button id="btnVolverCaso" class="btn btn-light">← Volver a elegir escenario</button>
       </div>
 
       <div class="contenido-pestana border-top">
         <div class="row g-4">
           <div class="col-lg-5">
-            <p class="mb-2">Escribe los datos de una calle (real o inventada) y mira qué prioridad le da el modelo.</p>
+            <p class="mb-2">Mueve los controles con los datos de una calle (real o inventada) y mira qué prioridad le da el modelo.</p>
             <p class="small mb-1"><b>Ejemplos rápidos:</b></p>
             <div class="d-flex flex-wrap gap-2 mb-3" id="ejemplos"></div>
 
-            <label class="form-label" for="casoS">Severidad del daño (0 = nada, 10 = muy grave): <b id="txtS"></b></label>
+            <label class="form-label" for="casoS">Severidad (0 = sin daño, 10 = muy grave): <b id="txtS"></b></label>
             <input type="range" class="form-range" id="casoS" min="0" max="10" step="0.5" value="7">
 
             <label class="form-label" for="casoF">Flujo (vehículos por hora): <b id="txtF"></b></label>
@@ -523,7 +515,7 @@
 
           <div class="col-lg-7">
             <div id="resultadoCaso" class="ficha mb-3" aria-live="polite"></div>
-            <div class="grafica"><canvas id="graficaCaso" width="600" height="250" role="img"
+            <div class="grafica grafica-salida"><canvas id="graficaCaso" role="img"
               aria-label="Conjunto difuso del caso y línea vertical en el centroide"></canvas></div>
           </div>
         </div>
@@ -535,11 +527,6 @@
       </div>
     </div> <!-- fin vistaCaso -->
 
-    <!-- ===================== Pruebas automáticas ===================== -->
-    <details class="panel-pruebas mt-5 small">
-      <summary id="resumenPruebas">Pruebas automáticas del programa</summary>
-      <ul class="mb-0 mt-2" id="listaPruebas"></ul>
-    </details>
   </div>
 
   <!-- Código del proyecto (el orden importa) -->

@@ -35,9 +35,11 @@ function asegurarSeleccion() {
   if (!buscarCalle(calleSeleccionada)) calleSeleccionada = estado.ranking[0].id;
 }
 
+// La etiqueta toma el color de la escala amarillo → rojo en el centro de su nivel,
+// así combina con las barras y con el mapa
 function etiquetaNivel(nivel) {
-  const n = NIVELES[nivel];
-  return "<span class='badge bg-" + n.color + (n.color === "warning" || n.color === "info" ? " text-dark" : "") + "'>" + n.texto + "</span>";
+  return "<span class='badge etiqueta-nivel' style='background:" + colorPrioridad(centroideEtiqueta(nivel)) + "'>" +
+    NIVELES[nivel].texto + "</span>";
 }
 
 function textoCuadras(d) {
@@ -103,12 +105,13 @@ const INFO_ESCENARIOS = {
   },
   B: {
     nombre: "Escenario B · Más tráfico",
-    cambia: "Las calles " + CALLES_ESCENARIO_B.join(", ") + " tienen 30 % más tráfico. Lo demás queda igual.",
+    cambia: "Las calles " + [...CALLES_ESCENARIO_B].sort(function (a, b) { return a - b; }).join(", ") +
+      " tienen 30 % más flujo (tráfico). Lo demás queda igual.",
     pregunta: "Si una calle tiene más tráfico, ¿sube su prioridad?"
   },
   C: {
     nombre: "Escenario C · Hospital movido",
-    cambia: "El hospital pasa de la esquina de arriba a la izquierda (nodo 0) a la de arriba a la derecha (nodo 4).",
+    cambia: "El hospital pasa de la esquina de arriba a la izquierda (cruce 0) a la de arriba a la derecha (cruce 4).",
     pregunta: "Si cambia la ubicación de un servicio, ¿qué calles se vuelven más o menos urgentes?"
   },
   M: {
@@ -146,24 +149,35 @@ function mostrarDescEscenario() {
     return;
   }
 
-  html = "<b>¿Qué cambia?</b> " + info.cambia + "<br>" +
-    "<b>¿Qué se evalúa?</b> " + info.pregunta + "<br>";
+  html = "<b>¿Qué cambia?</b> " + info.cambia + "<br>";
 
   if (escenarioActual === "A") {
     html += "<b>Resultado:</b> las 5 calles más urgentes son " + top5(ESC.A) + ".";
   } else {
-    html += "<b>Resultado:</b><ul class='mb-1'>";
+    html += "<b>Resultado:</b> las 5 más urgentes eran " + top5(ESC.A) + " y ahora son <b>" + top5(estado) + "</b>." +
+      "<details class='mt-1'><summary>Ver qué calles cambiaron</summary><ul class='mb-1 mt-1'>";
     for (const c of estado.calles) {
       const antes = calleDe(ESC.A, c.id);
       const dif = c.Q - antes.Q;
       if (Math.abs(dif) < 0.01) continue;
       let porque = "";
       if (antes.flujo !== c.flujo) porque = "flujo " + antes.flujo + " → " + c.flujo;
-      if (antes.d !== c.d) porque = "distancia " + antes.d + " → " + textoCuadras(c.d);
+      if (antes.d !== c.d) porque = "distancia " + textoCuadras(antes.d) + " → " + textoCuadras(c.d);
       html += "<li>Calle " + c.id + " (" + porque + "): prioridad " + antes.Q.toFixed(1) + " → " + c.Q.toFixed(1) +
         " <b>" + (dif > 0 ? "▲ sube " : "▼ baja ") + Math.abs(dif).toFixed(1) + "</b>, lugar " + antes.lugar + " → " + c.lugar + "</li>";
     }
-    html += "</ul>Las 5 más urgentes: antes " + top5(ESC.A) + " · ahora <b>" + top5(estado) + "</b>.";
+    html += "</ul>";
+
+    // calles cuya Q no cambió pero que se mueven de lugar porque otras las rebasan
+    const soloLugar = estado.calles.filter(function (c) {
+      const antes = calleDe(ESC.A, c.id);
+      return Math.abs(c.Q - antes.Q) < 0.01 && c.lugar !== antes.lugar;
+    });
+    if (soloLugar.length > 0) {
+      html += "<div class='small'>Además cambian de lugar, aunque su prioridad es la misma, porque otras calles las rebasan: " +
+        soloLugar.map(function (c) { return "calle " + c.id + " (lugar " + calleDe(ESC.A, c.id).lugar + " → " + c.lugar + ")"; }).join(", ") +
+        ".</div>";
+    }
 
     // calles que tienen más tráfico pero bajan: se explica para que no parezca un error
     const raras = estado.calles.filter(function (c) {
@@ -181,6 +195,7 @@ function mostrarDescEscenario() {
         "y el centroide baja un poco. Siguen siendo de prioridad crítica. Es una limitación del modelo: " +
         "Q no siempre sube cuando sube una entrada.</div>";
     }
+    html += "</details>";
   }
   document.getElementById("descEscenario").innerHTML = html;
 }
@@ -198,7 +213,7 @@ function seleccionarEscenario(clave) {
   });
   const info = INFO_ESCENARIOS[clave];
   document.getElementById("previaEscenario").innerHTML =
-    "<b>" + info.nombre + "</b><br><b>¿Qué cambia?</b> " + info.cambia + "<br><b>¿Qué se evalúa?</b> " + info.pregunta;
+    "Elegiste el <b>" + info.nombre + "</b>.<br><b>¿Qué se evalúa?</b> " + info.pregunta;
   document.getElementById("btnContinuar").textContent = "Continuar con el escenario " + clave + " →";
 }
 
@@ -234,76 +249,96 @@ function mostrarSoloVista(id) {
 }
 
 // =====================================================
-// Indicador de pasos: 1 Introducción, 2 Elegir escenario, 3 Explorar (o Probar un caso)
+// Indicador de pasos: 1 Introducción, 2 Elegir escenario, 3 Explorar resultados.
+// "Prueba tu caso" y "Usar mis propios datos" son opciones del paso 2.
 // =====================================================
 const pasosVisitados = { 1: true, 2: false, 3: false };
-let vistaPaso3 = "explorar"; // "explorar" o "caso": a cuál regresa el paso 3
+let escenarioExplorado = null; // lo último que se exploró en el paso 3 ("A", "B", "C" o "M")
 
-function marcarPaso(n) {
+// n = paso actual. enOpcion = true si se está en una vista aparte del paso (caso o mis datos):
+// el paso se marca, pero se le puede dar clic para regresar a su pantalla principal.
+function marcarPaso(n, enOpcion) {
   pasosVisitados[n] = true;
   for (let i = 1; i <= 3; i++) {
     const boton = document.getElementById("indicador" + i);
     const actual = i === n;
+    const sePuedeUsar = pasosVisitados[i] && (!actual || enOpcion === true);
     boton.classList.toggle("actual", actual);
-    // sólo se puede dar clic en los pasos ya visitados (y no en el actual)
-    boton.classList.toggle("visitado", pasosVisitados[i] && !actual);
-    boton.disabled = actual || !pasosVisitados[i];
+    boton.classList.toggle("visitado", sePuedeUsar);
+    boton.disabled = !sePuedeUsar;
     if (actual) boton.setAttribute("aria-current", "step");
     else boton.removeAttribute("aria-current");
   }
-  document.getElementById("textoPaso3").textContent = vistaPaso3 === "caso" ? "Probar un caso" : "Explorar resultados";
 }
 
 function irAPaso(n) {
   if (n === 1) irAInicio();
   if (n === 2) irAEscenarios();
   if (n === 3) {
-    if (vistaPaso3 === "caso") irACaso();
-    else irAExplorar();
+    // se regresa a lo último que se exploró (también si eran mis datos)
+    if (escenarioExplorado === "M") usarMisDatos(ESC.M);
+    else {
+      seleccionarEscenario(escenarioExplorado);
+      irAExplorar();
+    }
   }
+}
+
+// Al cambiar de vista se pasa el foco a su título (para teclado y lector de pantalla)
+function enfocarVista(id) {
+  const titulo = document.querySelector("#" + id + " h1, #" + id + " h2");
+  titulo.setAttribute("tabindex", "-1");
+  titulo.focus({ preventScroll: true });
+}
+
+function cambiarVista(id) {
+  mostrarSoloVista(id);
+  window.scrollTo(0, 0);
+  enfocarVista(id);
 }
 
 // Paso 1: introducción
 function irAInicio() {
-  mostrarSoloVista("vistaInicio");
   marcarPaso(1);
-  window.scrollTo(0, 0);
+  cambiarVista("vistaInicio");
 }
 
 // Paso 2: elegir escenario (desde cualquier vista)
 function irAEscenarios() {
-  mostrarSoloVista("vistaEscenario");
   if (escenarioActual === "M") seleccionarEscenario("A"); // los datos propios se eligen desde su vista
   marcarPaso(2);
-  window.scrollTo(0, 0);
+  cambiarVista("vistaEscenario");
 }
 
 // Paso 3: explorar resultados
 function irAExplorar() {
-  mostrarSoloVista("vistaExplorar");
-  vistaPaso3 = "explorar";
+  escenarioExplorado = escenarioActual;
   marcarPaso(3);
+  mostrarSoloVista("vistaExplorar");
   document.getElementById("tituloEscenario").textContent = INFO_ESCENARIOS[escenarioActual].nombre;
+  // con mis datos, el botón regresa a la vista de los datos (no al escenario A)
+  document.getElementById("btnCambiar").textContent =
+    escenarioActual === "M" ? "← Volver a mis datos" : "← Volver a elegir escenario";
   document.getElementById("grupoAncho").style.display = estado.unidad === "m" ? "" : "none";
   mostrarDescEscenario();
   mostrarPestana(pestanaActual); // se dibuja ya visible, así las gráficas toman su tamaño
   window.scrollTo(0, 0);
+  enfocarVista("vistaExplorar");
 }
 
-// Ir a "Prueba tu propio caso" (no depende del escenario; en el indicador es el paso 3)
+// Ir a "Prueba tu propio caso" (opción del paso 2; no depende del escenario)
 function irACaso() {
+  marcarPaso(2, true);
   mostrarSoloVista("vistaCaso");
-  vistaPaso3 = "caso";
-  marcarPaso(3);
-  pintarCaso(); // está en caso.js
+  pintarCaso(); // está en caso.js; se dibuja ya visible para que la gráfica tome su tamaño
   window.scrollTo(0, 0);
+  enfocarVista("vistaCaso");
 }
 
-// Ir a "Usar mis propios datos" (sigue siendo el paso 2: elegir los datos)
+// Ir a "Usar mis propios datos" (opción del paso 2: elegir los datos)
 function irADatos() {
-  mostrarSoloVista("vistaDatos");
-  marcarPaso(2);
-  window.scrollTo(0, 0);
+  marcarPaso(2, true);
+  cambiarVista("vistaDatos");
 }
 
 // Regresar a elegir escenario (lo usan los botones "Volver")
@@ -323,6 +358,7 @@ function mostrarPestana(nombre) {
     const activa = a.dataset.pestana === nombre;
     a.classList.toggle("active", activa);
     a.setAttribute("aria-selected", activa ? "true" : "false");
+    a.setAttribute("tabindex", activa ? "0" : "-1"); // con Tab se entra sólo a la activa; con flechas se cambia
   });
 
   // cada pestaña se dibuja cuando se abre (así las gráficas toman bien su tamaño)
@@ -336,7 +372,11 @@ function mostrarPestana(nombre) {
 // Pestaña: Mapa y prioridades
 // =====================================================
 function pintarMapa() {
-  dibujarMapa(document.getElementById("mapa"), estado, calleSeleccionada);
+  const cv = document.getElementById("mapa");
+  dibujarMapa(cv, estado, calleSeleccionada);
+  const g = infoGrafo();
+  cv.setAttribute("aria-label", "Mapa de la red de " + g.nodos + " cruces y " + g.aristas + " calles, con las " +
+    estado.calles.length + " calles dañadas pintadas según su prioridad. La misma información está en la tabla Orden de reparación.");
 
   // ficha de la calle seleccionada
   const c = buscarCalle(calleSeleccionada);
@@ -551,7 +591,7 @@ function textoCola(foto) {
 function textoFinalDijkstra() {
   const c = buscarCalle(calleSeleccionada);
   return "<b>¿Para qué sirve?</b> Cada calle dañada toma la distancia más chica de sus dos cruces. " +
-    "Entre más cerca, más prioridad.<br>Ejemplo: la calle " + c.id + " une los cruces " + nombreNodo(c.u) + " y " +
+    "En general, entre más cerca, más prioridad.<br>Ejemplo: la calle " + c.id + " une los cruces " + nombreNodo(c.u) + " y " +
     nombreNodo(c.v) + ", así que " + (c.sinCamino ? "no tiene camino a ningún servicio." : "está a " + textoDistancia(c.d) + ".");
 }
 
@@ -564,8 +604,9 @@ function pintarDijkstra() {
 
   document.getElementById("textoModoDijkstra").innerHTML = textoModo();
   document.getElementById("leyendaCola").style.display = modoDijkstra === "real" ? "" : "none";
+  document.getElementById("leyendaProvisional").style.display = modoDijkstra === "real" ? "" : "none";
 
-  let html = "<b>Paso " + (k + 1) + " de " + total + "</b><br>";
+  let html = "<b>Iteración " + (k + 1) + " de " + total + "</b><br>";
 
   if (modoDijkstra === "ondas") {
     const limites = limitesOndas();
@@ -650,7 +691,7 @@ function pintarDatosGrafo() {
   const alcanzados = d.dist.filter(function (x) { return x < Infinity; }).length;
   const ramas = d.predecesor.filter(function (p) { return p !== -1; }).length;
 
-  let html = "<b>Datos del grafo G = (V, E, w)</b><ul class='mb-0 ps-3'>";
+  let html = "<details><summary><b>Para los curiosos: datos del grafo G = (V, E, w)</b></summary><ul class='mb-0 mt-1 ps-3'>";
   html += "<li>|V| = " + g.nodos + " cruces y |E| = " + g.aristas + " calles, " +
     (cuadricula ? "todas con peso w = 1." : "con peso w = longitud (de " + g.pesoMin + " a " + g.pesoMax + " m).") + "</li>";
   html += "<li>Cruces: " + grados + ". Suma de grados = " + g.sumaGrados + " = 2|E| (lema del apretón de manos).</li>";
@@ -667,7 +708,7 @@ function pintarDatosGrafo() {
   html += "<li>Complejidad con montículo binario: O((V + E) log V). En este escenario hubo " + d.inserciones +
     " inserciones y " + d.inserciones + " extracciones; " + (d.inserciones - alcanzados) + " entradas viejas se descartaron.</li>";
   html += "<li>Las líneas azules forman un <b>bosque</b> de " + raices + " árboles de caminos mínimos (uno por servicio): " +
-    alcanzados + " cruces alcanzados − " + raices + " raíces = " + ramas + " aristas, sin ciclos.</li></ul>";
+    alcanzados + " cruces alcanzados − " + raices + " raíces = " + ramas + " aristas, sin ciclos.</li></ul></details>";
   document.getElementById("datosGrafo").innerHTML = html;
 }
 
@@ -682,17 +723,41 @@ function pintarGraficas() {
   graficarLugares(estado);
   graficarFunciones(document.getElementById("selVariable").value);
 
+  // texto alternativo con los datos de la gráfica de lugares (para lector de pantalla)
+  const cambios = estado.ranking.slice(0, MAX_BARRAS).filter(function (c) { return c.lugarBase !== c.lugar; })
+    .map(function (c) {
+      const n = c.lugarBase - c.lugar;
+      return "calle " + c.id + (n > 0 ? " sube " : " baja ") + Math.abs(n);
+    });
+  document.getElementById("graficaRanking").setAttribute("aria-label",
+    "Lugares que sube o baja cada calle con el modelo, comparado con usar sólo la severidad: " +
+    (cambios.length ? cambios.join(", ") : "ninguna cambia") + ".");
+
   // la comparación B y C contra A sólo tiene sentido en la cuadrícula
   const esCuadricula = estado.tipo === "cuadricula";
   document.getElementById("graficaEscenariosCaja").style.display = esCuadricula ? "" : "none";
   document.getElementById("notaEscenarios").style.display = esCuadricula ? "none" : "";
-  if (esCuadricula) graficarEscenarios(ESC.A, ESC.B, ESC.C);
+  if (esCuadricula) {
+    graficarEscenarios(ESC.A, ESC.B, ESC.C);
+    const partes = [];
+    for (const clave of ["B", "C"]) {
+      for (const c of ESC[clave].calles) {
+        const dif = c.Q - calleDe(ESC.A, c.id).Q;
+        if (Math.abs(dif) > 0.01) partes.push(clave + ", calle " + c.id + ": " + (dif > 0 ? "+" : "−") + Math.abs(dif).toFixed(1));
+      }
+    }
+    document.getElementById("graficaEscenarios").setAttribute("aria-label",
+      "Cambio de prioridad respecto al escenario A: " + partes.join("; ") + ".");
+  }
 
   const inv = contarInversiones(estado.calles);
   document.getElementById("textoInversiones").innerHTML =
-    "De los C(" + estado.calles.length + ", 2) = " + inv.pares + " pares de calles, <b>" + inv.inversiones +
-    "</b> quedan en distinto orden con el modelo que con sólo la severidad (inversiones). τ de Kendall = " +
-    inv.tau.toFixed(2) + " (1 = mismo orden, 0 = sin relación, −1 = orden al revés).";
+    "Si comparas las calles de dos en dos, en <b>" + inv.inversiones + "</b> de " + inv.pares +
+    " parejas el modelo las ordena al revés que la severidad sola." +
+    "<details class='mt-1'><summary>Para los curiosos</summary>" +
+    "Hay C(" + estado.calles.length + ", 2) = " + inv.pares + " pares de calles; los que cambian de orden se llaman " +
+    "inversiones. τ de Kendall = " + inv.tau.toFixed(2) + " (1 = mismo orden, 0 = sin relación, −1 = orden al revés). " +
+    "Si dos calles tienen la misma severidad, en el orden por severidad se desempata por número de calle.</details>";
 }
 
 // =====================================================
@@ -702,9 +767,9 @@ function mostrarPruebas(resultados) {
   const correctas = resultados.filter(function (r) { return r.ok; }).length;
   document.getElementById("resumenPruebas").innerHTML =
     "Pruebas automáticas del programa: <b>" + correctas + " de " + resultados.length + "</b> correctas " +
-    (correctas === resultados.length ? "✔" : "✘");
+    (correctas === resultados.length ? "(todas pasan)" : "(hay fallas)");
   document.getElementById("listaPruebas").innerHTML = resultados.map(function (r) {
-    return "<li class='" + (r.ok ? "text-success" : "text-danger") + "'>" + (r.ok ? "✔ " : "✘ FALLA: ") + r.nombre + "</li>";
+    return "<li class='" + (r.ok ? "text-success" : "text-danger") + "'>" + (r.ok ? "✔&#xFE0E; " : "✘&#xFE0E; FALLA: ") + r.nombre + "</li>";
   }).join("");
 }
 
@@ -723,16 +788,15 @@ document.querySelectorAll(".escenario-card").forEach(function (t) {
 });
 
 document.getElementById("btnComenzar").addEventListener("click", irAEscenarios);
-document.getElementById("lnkIntro").addEventListener("click", function (e) {
-  e.preventDefault();
-  irAInicio();
-});
 document.querySelectorAll("#pasosWizard .paso-wizard").forEach(function (b) {
   b.addEventListener("click", function () { irAPaso(parseInt(b.dataset.paso)); });
 });
 
 document.getElementById("btnContinuar").addEventListener("click", irAExplorar);
-document.getElementById("btnCambiar").addEventListener("click", volverAEscenarios);
+document.getElementById("btnCambiar").addEventListener("click", function () {
+  if (escenarioActual === "M") irADatos();
+  else volverAEscenarios();
+});
 document.getElementById("tarjetaCaso").addEventListener("click", irACaso);
 document.getElementById("btnVolverCaso").addEventListener("click", volverAEscenarios);
 document.getElementById("tarjetaDatos").addEventListener("click", irADatos);
@@ -742,6 +806,16 @@ document.querySelectorAll("#pestanas .nav-link").forEach(function (a) {
   a.addEventListener("click", function (e) {
     e.preventDefault();
     mostrarPestana(a.dataset.pestana);
+  });
+  // flechas izquierda / derecha para cambiar de pestaña con el teclado
+  a.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const todas = [...document.querySelectorAll("#pestanas .nav-link")];
+    const i = todas.indexOf(a) + (e.key === "ArrowRight" ? 1 : -1);
+    const siguiente = todas[(i + todas.length) % todas.length];
+    mostrarPestana(siguiente.dataset.pestana);
+    siguiente.focus();
   });
 });
 

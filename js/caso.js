@@ -29,6 +29,11 @@ function textoMotivo(lista) {
   return " porque " + lista.join(" y ");
 }
 
+// "1 lugar", "3 lugares"
+function textoLugares(n) {
+  return n + (n === 1 ? " lugar" : " lugares");
+}
+
 function pintarCaso() {
   const r = leerCaso();
   document.getElementById("txtS").textContent = r.s.toFixed(1);
@@ -38,11 +43,11 @@ function pintarCaso() {
   // ¿qué hace el modelo comparado con usar sólo la severidad?
   let veredicto;
   if (r.lugar < r.lugarSev) {
-    veredicto = "<div class='alert alert-success py-2 mb-0'>▲ El modelo la <b>sube " + (r.lugarSev - r.lugar) +
-      " lugares</b> respecto a usar sólo la severidad" + textoMotivo(r.suben) + ".</div>";
+    veredicto = "<div class='alert alert-success py-2 mb-0'>▲ El modelo la <b>sube " + textoLugares(r.lugarSev - r.lugar) +
+      "</b> respecto a usar sólo la severidad (con la que estaría en el lugar " + r.lugarSev + ")" + textoMotivo(r.suben) + ".</div>";
   } else if (r.lugar > r.lugarSev) {
-    veredicto = "<div class='alert alert-warning py-2 mb-0'>▼ El modelo la <b>baja " + (r.lugar - r.lugarSev) +
-      " lugares</b> respecto a usar sólo la severidad" + textoMotivo(r.bajan) + ".</div>";
+    veredicto = "<div class='alert alert-warning py-2 mb-0'>▼ El modelo la <b>baja " + textoLugares(r.lugar - r.lugarSev) +
+      "</b> respecto a usar sólo la severidad (con la que estaría en el lugar " + r.lugarSev + ")" + textoMotivo(r.bajan) + ".</div>";
   } else {
     veredicto = "<div class='alert alert-secondary py-2 mb-0'>Queda en el mismo lugar que si sólo se usara la severidad.</div>";
   }
@@ -53,7 +58,7 @@ function pintarCaso() {
     "<div class='numero-grande'>" + r.Q.toFixed(1) + "</div>" + barraPrioridad(r.Q) + "</div>" +
     "<div class='text-end'>" + etiquetaNivel(r.nivel) + "<br><b>" + NIVELES[r.nivel].accion + "</b></div></div>" +
     "<p class='mt-2 mb-2'>Entre las 20 calles del escenario base quedaría en el <b>lugar " + r.lugar +
-    "</b>. Si sólo se usara la severidad quedaría en el lugar " + r.lugarSev + ".</p>" + veredicto;
+    "</b>.</p>" + veredicto;
 
   graficarSalida("graficaCaso", r.inferencia, r.Q);
   pintarTablaCasos();

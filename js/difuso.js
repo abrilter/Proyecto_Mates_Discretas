@@ -1,7 +1,8 @@
 // =====================================================
 // difuso.js
 // Sistema de inferencia difusa tipo Mamdani
-//  - AND = mínimo, OR (dentro de una variable) = máximo
+//  - AND = mínimo
+//  - OR (dentro de una variable, p. ej. "proximidad baja o media") = suma acotada: min(1, suma)
 //  - Implicación por recorte = mínimo
 //  - Agregación = máximo
 //  - Defuzzificación por centroide en q = 0, 1, ..., 100
@@ -102,9 +103,14 @@ function inferir(s, f, p) {
     const ant = regla[0];
     let alfa = 1;
     for (const k in ant) {
-      // OR entre etiquetas de la misma variable = máximo
+      // OR entre etiquetas de la misma variable = suma acotada, min(1, suma).
+      // Las etiquetas de cada variable suman 1 en todo el dominio, así que
+      // "baja o media" vale lo mismo que "no alta" (1 − alta). Con el máximo,
+      // en p = 37.5 "baja o media" valía sólo 0.5 y alejarse de un servicio
+      // podía subir la prioridad.
       let grado = 0;
-      for (const et of ant[k]) grado = Math.max(grado, grados[k][et]);
+      for (const et of ant[k]) grado += grados[k][et];
+      grado = Math.min(1, grado);
       // AND entre variables = mínimo
       alfa = Math.min(alfa, grado);
     }

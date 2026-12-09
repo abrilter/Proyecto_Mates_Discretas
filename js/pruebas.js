@@ -20,8 +20,10 @@ function ejecutarPruebas() {
 
   probar("El grafo es conexo", bfs(G, 0).every(function (d) { return d < Infinity; }));
 
+  // los grados se cuentan a mano: en una cuadrícula de 5 × 5 hay 4 esquinas, 12 orillas y 9 interiores
   const info = datosGrafo(G);
-  probar("La suma de los grados es 2|E| = 80 (lema del apretón de manos)", info.sumaGrados === 2 * G.aristas.length);
+  probar("Grados: 4 esquinas de grado 2, 12 orillas de grado 3 y 9 interiores de grado 4 (suma = 2|E| = 80)",
+    info.cuantosPorGrado[2] === 4 && info.cuantosPorGrado[3] === 12 && info.cuantosPorGrado[4] === 9 && info.sumaGrados === 80);
 
   probar("El diámetro de la cuadrícula es D = 8", info.diametro === D_MAX);
 
@@ -66,11 +68,25 @@ function ejecutarPruebas() {
   probar("Con pesos, Dijkstra toma el camino más corto en metros (200 m por 2) y no el de menos calles",
     dt.dist[1] === 200 && dt.predecesor[1] === 2 && bfs(triangulo, 0)[1] === 1);
 
+  // Varias fuentes con pesos y un cruce sin camino:
+  // 0 —5— 1 —1— 2 —1— 3, fuentes 0 y 3, el cruce 4 está suelto
+  const camino = construirGrafo(
+    [{ id: 0, x: 0, y: 0 }, { id: 1, x: 1, y: 0 }, { id: 2, x: 2, y: 0 }, { id: 3, x: 3, y: 0 }, { id: 4, x: 4, y: 1 }],
+    [{ u: 0, v: 1, peso: 5 }, { u: 1, v: 2, peso: 1 }, { u: 2, v: 3, peso: 1 }]
+  );
+  const dc = dijkstra(camino, [0, 3]);
+  probar("Varias fuentes: cada cruce toma el servicio más cercano (cruce 1 a 2 m por el 3, no a 5 m por el 0) y el cruce suelto queda en ∞",
+    dc.dist.join() === [0, 2, 1, 0, Infinity].join() && dc.predecesor[1] === 2 && dc.predecesor[4] === -1);
+
   // ---------- Proximidad ----------
   probar("Proximidad: p(0) = 100, p(4) = 50, p(8) = 0 y p(12) = 0 (tope D = 8)",
     proximidad(0, 8) === 100 && proximidad(4, 8) === 50 && proximidad(8, 8) === 0 && proximidad(12, 8) === 0);
 
   // ---------- Sistema difuso ----------
+  probar("Funciones de pertenencia en sus bordes: hombros valen 1 en los extremos, triángulos 1 en el pico y 0 en las orillas",
+    trapecio(0, [0, 0, 2, 5]) === 1 && trapecio(10, [5, 8, 10, 10]) === 1 && trapecio(5, [2, 5, 5, 8]) === 1 &&
+    trapecio(2, [2, 5, 5, 8]) === 0 && trapecio(8, [2, 5, 5, 8]) === 0 && trapecio(3.5, [2, 5, 5, 8]) === 0.5);
+
   // cada combinación de niveles cae en exactamente una regla
   let cubre = true;
   for (const s of ["baja", "media", "alta"]) {
@@ -82,47 +98,99 @@ function ejecutarPruebas() {
   }
   probar("Las 15 reglas cubren las 27 combinaciones, cada una exactamente una vez", cubre);
 
-  // centroide dentro de [0, 100] en una rejilla
+  // "proximidad baja o media" (suma acotada) debe valer 1 − alta para todo p.
+  // Con severidad alta y flujo medio (s = 10, f = 500) la regla R3 se activa justo con ese grado.
+  let oBien = true;
+  for (let p = 0; p <= 100; p += 2.5) {
+    const r = inferir(10, 500, p);
+    if (Math.abs(r.activaciones[2] - (1 - r.grados.P.alta)) > 1e-12) oBien = false;
+  }
+  probar("“Proximidad baja o media” vale 1 − alta en todo el dominio (la O es suma acotada, no máximo)", oBien);
+
+  // Con el máximo, alejarse de 4 a 5 cuadras subía Q de 25.6 a 30.2 (severidad 2.5, flujo 550)
+  probar("Alejarse de 4 a 5 cuadras ya no sube la prioridad (severidad 2.5, flujo 550)",
+    inferir(2.5, 550, proximidad(5, 8)).Q <= inferir(2.5, 550, proximidad(4, 8)).Q + 1e-9);
+
+  // rango real de Q: siempre se activa alguna regla, y Q queda entre los centroides de "baja" y "crítica"
+  const qMin = centroideEtiqueta("baja");
+  const qMax = centroideEtiqueta("critica");
   let enRango = true;
-  for (let s = 0; s <= 10; s += 1) {
-    for (let f = 0; f <= 1000; f += 100) {
-      for (let p = 0; p <= 100; p += 10) {
+  let extremo = { min: 100, max: 0 };
+  for (let s = 0; s <= 10; s += 0.5) {
+    for (let f = 0; f <= 1000; f += 50) {
+      for (let p = 0; p <= 100; p += 5) {
         const r = inferir(s, f, p);
-        if (r.Q < 0 || r.Q > 100 || r.sinActivacion) enRango = false;
+        if (r.sinActivacion || r.Q < qMin - 1e-9 || r.Q > qMax + 1e-9) enRango = false;
+        extremo.min = Math.min(extremo.min, r.Q);
+        extremo.max = Math.max(extremo.max, r.Q);
       }
     }
   }
-  probar("El centroide da un valor entre 0 y 100 en 1,331 combinaciones", enRango);
+  probar("Siempre se activa una regla y Q va de " + qMin.toFixed(1) + " a " + qMax.toFixed(1) +
+    " (centroides de “baja” y “crítica”), y llega a los dos extremos",
+    enRango && Math.abs(extremo.min - qMin) < 1e-9 && Math.abs(extremo.max - qMax) < 1e-9);
+
+  // Nivel: los cortes son 27.5 (baja/media), 52.5 (media/alta) y ≈ 76.43 (alta/crítica); en un empate gana el menos urgente
+  probar("Niveles: 27.5 → baja, 27.6 → media, 52.5 → media, 52.6 → alta, 76 → alta, 77 → crítica",
+    nivelDe(27.5) === "baja" && nivelDe(27.6) === "media" && nivelDe(52.5) === "media" && nivelDe(52.6) === "alta" &&
+    nivelDe(76) === "alta" && nivelDe(77) === "critica");
 
   // ---------- Modelo completo ----------
-  const r1 = evaluarEscenario("A").calles.map(function (c) { return c.Q; });
-  const r2 = evaluarEscenario("A").calles.map(function (c) { return c.Q; });
-  probar("Los mismos datos dan siempre el mismo resultado", JSON.stringify(r1) === JSON.stringify(r2));
-
   const A = evaluarEscenario("A");
+  const QdeA = function (id) { return A.calles.find(function (c) { return c.id === id; }).Q; };
   const top = A.ranking.slice(0, 5).map(function (c) { return c.id; }).join(",");
-  const q12 = A.calles.find(function (c) { return c.id === 12; }).Q;
-  probar("Valores esperados del escenario A: Q de la calle 12 = 88.21 y top 5 = 12, 13, 16, 19, 3",
-    Math.abs(q12 - 88.208) < 0.01 && top === "12,13,16,19,3");
+  // 12 tiene p = 100; 19 tiene p = 62.5 y usa una regla sin proximidad (R1), que no se recorta por P;
+  // 4 tiene p = 62.5 y depende de “baja o media”. Valores revisados con un cálculo independiente en Python.
+  probar("Valores esperados del escenario A: Q de las calles 12 = 88.21, 19 = 81.44, 4 = 27.32 y top 5 = 12, 13, 16, 19, 3",
+    Math.abs(QdeA(12) - 88.208) < 0.01 && Math.abs(QdeA(19) - 81.44) < 0.01 && Math.abs(QdeA(4) - 27.32) < 0.01 &&
+    top === "12,13,16,19,3");
 
-  // escenario B: sólo cambian las 5 calles con más tráfico, y su flujo es 1.3 veces el original
+  // ---------- Prueba tu caso ----------
+  // mismos datos que la calle 12 (severidad 8.7, flujo 540, 0 cuadras): empata y el caso queda antes (lugar 1);
+  // por severidad hay dos calles más graves (16 y 19), así que queda en el lugar 3
+  const igual12 = evaluarCaso(8.7, 540, 0, A);
+  const minimo = evaluarCaso(0, 0, 8, A);
+  probar("Prueba tu caso: un empate queda antes (lugar 1, por severidad lugar 3) y el caso mínimo queda en el lugar 21",
+    Math.abs(igual12.Q - QdeA(12)) < 1e-12 && igual12.lugar === 1 && igual12.lugarSev === 3 && minimo.lugar === 21);
+
+  // ---------- Escenario B ----------
+  // las 5 calles con flujo más cercano a 500 se calculan aparte y se comparan con CALLES_ESCENARIO_B
+  const cercanas500 = CALLES_ORIGINALES.slice().sort(function (a, b) {
+    return Math.abs(a.flujo - 500) - Math.abs(b.flujo - 500);
+  }).slice(0, 5).map(function (c) { return c.id; }).sort(function (a, b) { return a - b; }).join(",");
   const B = evaluarEscenario("B");
-  let bBien = true;
+  const QdeB = function (id) { return B.calles.find(function (c) { return c.id === id; }).Q; };
+  let bBien = cercanas500 === "10,12,13,14,15";
+  const cambianB = [];
   B.calles.forEach(function (c, i) {
     const antes = A.calles[i];
-    const cambia = CALLES_ESCENARIO_B.includes(c.id);
-    if (cambia && c.flujo !== Math.min(1000, Math.round(antes.flujo * 1.3))) bBien = false;
-    if (!cambia && c.Q !== antes.Q) bBien = false;
+    if (c.Q !== antes.Q) cambianB.push(c.id);
+    const elegida = cercanas500.split(",").includes(String(c.id));
+    const flujoEsperado = elegida ? Math.min(1000, Math.round(antes.flujo * 1.3)) : antes.flujo;
+    if (c.flujo !== flujoEsperado) bBien = false;
   });
-  probar("Escenario B: sólo cambian las 5 calles elegidas y su flujo sube 30 %", bBien);
+  probar("Escenario B: las calles con flujo más cercano a 500 son 10, 12, 13, 14, 15; su flujo sube 30 % y sólo cambia su Q",
+    bBien && cambianB.sort(function (a, b) { return a - b; }).join(",") === "10,12,13,14,15");
+  probar("Escenario B: calle 10 pasa de 33.14 a 46.37 y la 12 de 88.21 a 87.61",
+    Math.abs(QdeB(10) - 46.37) < 0.01 && Math.abs(QdeB(12) - 87.61) < 0.01);
 
-  // escenario C: sólo cambian las calles cuya distancia cambió al mover el hospital
+  // ---------- Escenario C ----------
+  // distancias calculadas aparte (Manhattan a hospital 4, escuela 12 y centro 24)
   const C = evaluarEscenario("C");
-  let cBien = C.calles.find(function (c) { return c.id === 4; }).d === 0; // la calle 4 toca el cruce 4
-  C.calles.forEach(function (c, i) {
-    if (c.d === A.calles[i].d && c.Q !== A.calles[i].Q) cBien = false;
-  });
-  probar("Escenario C: sólo cambian las calles cuya distancia al servicio cambió", cBien);
+  const QdeC = function (id) { return C.calles.find(function (c) { return c.id === id; }).Q; };
+  const manh = function (a, b) {
+    return Math.abs(Math.floor(a / N) - Math.floor(b / N)) + Math.abs((a % N) - (b % N));
+  };
+  let cBien = true;
+  for (const c of C.calles) {
+    let d = Infinity;
+    for (const s of [4, 12, 24]) d = Math.min(d, manh(c.u, s), manh(c.v, s));
+    if (c.d !== d) cBien = false;
+  }
+  probar("Escenario C: las distancias coinciden con la distancia Manhattan al servicio más cercano (hospital en 4)", cBien);
+  probar("Escenario C: calle 1 pasa de 46.46 a 33.79 (queda a 3 cuadras) y la 4 de 27.32 a 32.15 (toca el hospital)",
+    Math.abs(QdeC(1) - 33.79) < 0.01 && Math.abs(QdeC(4) - 32.15) < 0.01 &&
+    C.calles.find(function (c) { return c.id === 1; }).d === 3 && C.calles.find(function (c) { return c.id === 4; }).d === 0);
 
   // ---------- Datos propios (CSV) ----------
   const ESCALAS_EJEMPLO = { sevMin: 0, sevMax: 10, flujoMin: 0, flujoMax: 1000, D: 800, lonLat: false };
@@ -167,6 +235,21 @@ function ejecutarPruebas() {
   const calleB = sep.calles.find(function (c) { return c.id === "B"; });
   probar("En una red desconectada, la calle sin camino a un servicio queda marcada y con proximidad 0",
     calleB.sinCamino && calleB.p === 0 && datosGrafo(sep.grafo).componentes === 2);
+
+  // una fila con más valores que el encabezado (coma decimal) se rechaza en lugar de recorrer las columnas
+  const decimalConComa = validarDatos(EJEMPLO_NODOS_CSV, EJEMPLO_CALLES_CSV + "96,3,4,100,5,3,226,2\n");
+  probar("Se rechaza una fila con más valores que el encabezado (por ejemplo, severidad escrita 5,3)",
+    decimalConComa.errores.some(function (m) { return m.includes("96") && m.includes("valores"); }));
+
+  // ids de calle que son el mismo número
+  const repetidos = validarDatos(EJEMPLO_NODOS_CSV, "id,u,v,longitud_m,severidad,flujo,costo\n1,0,1,100,5,500,\n01,1,2,100,5,500,\n");
+  probar("Se rechazan dos calles con el mismo número de id (1 y 01)",
+    repetidos.errores.some(function (m) { return m.includes("repetido"); }));
+
+  // números raros
+  const raros = validarDatos(EJEMPLO_NODOS_CSV, "id,u,v,longitud_m,severidad,flujo,costo\n1,0,1,Infinity,5,500,\n2,1,2,0x10,5,500,\n");
+  probar("Se rechazan longitudes que no son números decimales (Infinity, 0x10)",
+    raros.errores.filter(function (m) { return m.includes("longitud_m"); }).length === 2);
 
   // normalización lineal
   probar("Normalización lineal: severidad 1–5 → 0–10 (1 → 0, 3 → 5, 5 → 10) y se recorta fuera de la escala",

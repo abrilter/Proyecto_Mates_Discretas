@@ -225,6 +225,23 @@ function dibujarDijkstra(cv, esc, foto, resaltados) {
     const p = posicion(cv, grafo, s.nodo);
     dibujarIcono(ctx, s.tipo, p.x, p.y, t.icono + 2);
   }
+
+  // números de los cruces al final, para que no los tapen los íconos
+  if (t.letra === 0) return;
+  for (let n = 0; n < grafo.numNodos; n++) {
+    const p = posicion(cv, grafo, n);
+    numeroCruce(ctx, grafo.nodos[n].id, p.x - t.circulo - 6, p.y - t.circulo - 6);
+  }
+}
+
+// Número del cruce, chiquito y arriba a la izquierda del círculo (para seguir el texto de Dijkstra)
+function numeroCruce(ctx, id, x, y) {
+  const etiqueta = String(id);
+  ctx.font = "11px Arial";
+  const ancho = ctx.measureText(etiqueta).width + 4;
+  ctx.fillStyle = "white";
+  ctx.fillRect(x - ancho / 2, y - 7, ancho, 13);
+  texto(ctx, etiqueta, x, y, "#495057", 11);
 }
 
 // ---------- Diagrama pequeño de un escenario (A, B o C) ----------
@@ -262,7 +279,8 @@ function dibujarMini(cv, esc) {
 }
 
 // ---------- Red de ejemplo de la introducción ----------
-// Toda la cuadrícula en gris, las calles dañadas en rojo y los servicios
+// Toda la cuadrícula en gris claro, las calles dañadas en gris oscuro y los servicios
+// (no se usa rojo porque en el resto de la página el color es la prioridad)
 function dibujarRedEjemplo(cv, esc) {
   const ctx = cv.getContext("2d");
   const grafo = esc.grafo;
@@ -270,7 +288,7 @@ function dibujarRedEjemplo(cv, esc) {
   ctx.fillRect(0, 0, cv.width, cv.height);
 
   for (const a of grafo.aristas) linea(ctx, posicion(cv, grafo, a.u), posicion(cv, grafo, a.v), "#cccccc", 4);
-  for (const c of esc.calles) linea(ctx, posicion(cv, grafo, c.u), posicion(cv, grafo, c.v), "red", 4);
+  for (const c of esc.calles) linea(ctx, posicion(cv, grafo, c.u), posicion(cv, grafo, c.v), "#343a40", 4);
 
   for (let n = 0; n < grafo.numNodos; n++) {
     const p = posicion(cv, grafo, n);

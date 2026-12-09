@@ -13,4 +13,4 @@ con la página abierta en pantalla completa y el zoom del navegador al 100 %.
 | 3:50 – 4:20 | Gráficas: lugares que sube/baja e inversiones | En el escenario A el modelo cambia el orden de 29 de 190 pares de calles respecto a usar sólo la severidad (τ de Kendall = 0.69). |
 | 4:20 – 4:50 | Prueba tu caso: ejemplo "Daño grave en calle sin tráfico" | Un daño grave con poco tráfico y lejos de servicios baja 11 lugares. |
 | 4:50 – 5:40 | Paso 1 → "Usar mis propios datos": primero "Cargar el ejemplo 5 × 5" y luego los archivos de `ejemplos/lonlat/` (severidad 1–5, flujo en veh/día, botón de mínimo y máximo) | La página acepta cualquier red en CSV. El ejemplo da exactamente lo mismo que el escenario A. Con longitudes reales, Dijkstra avanza por metros y ya no es igual a BFS. Mostrar el aviso de la calle sin camino y, con `ejemplos/errores/`, los mensajes de validación. |
-| 5:40 – 5:50 | Abrir "Pruebas automáticas" al final | 24 de 24 pruebas correctas. |
+| 5:40 – 5:50 | Abrir "Pruebas automáticas" al final de la introducción | 34 de 34 pruebas correctas. |

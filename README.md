@@ -49,7 +49,7 @@ Proyecto_Mates_Discretas/
     ├── modelo.js          distancia -> proximidad -> prioridad; normalización; casos nuevos; inversiones
     ├── mapa.js            dibujo de la red en <canvas> (mapa, Dijkstra y diagramas de escenarios)
     ├── graficas.js        gráficas con Chart.js
-    ├── pruebas.js         24 pruebas automáticas
+    ├── pruebas.js         34 pruebas automáticas
     ├── app.js             escenarios, pestañas y eventos
     ├── caso.js            vista "Prueba tu propio caso"
     └── datos-propios.js   vista "Usar mis propios datos"
@@ -140,18 +140,32 @@ deben estar en UTF-8. Los escenarios B y C sólo se aplican a la red de 5 × 5.
 
 ## Pruebas
 
-Las 24 pruebas automáticas se ejecutan al abrir la página. El resultado sale **al final de la
-página** ("Pruebas automáticas del programa: 24 de 24 correctas", da clic para ver la lista)
+Las 34 pruebas automáticas se ejecutan al abrir la página. El resultado sale **al final de la
+introducción** ("Pruebas automáticas del programa: 34 de 34 correctas", da clic para ver la lista)
 y también en la consola del navegador (F12).
 
-Revisan el grafo (25 nodos, 40 aristas, conexo, suma de grados = 2|E|, diámetro 8), Dijkstra
-(igual a BFS y a la distancia Manhattan en los 625 pares, simetría, orden de extracción, y que con
-pesos distintos sí elige el camino más corto en metros), la proximidad, que las reglas cubran las
-27 combinaciones una sola vez, que el centroide quede en [0, 100], los escenarios A, B y C, y los
-datos propios: **los CSV de ejemplo dan exactamente la misma Q y el mismo orden que el escenario A**,
-se rechazan una calle con un nodo inexistente, una longitud negativa y un valor no numérico, el
-lector acepta columnas desordenadas, punto y coma, saltos de Windows y BOM, una red desconectada
-se marca bien y la normalización lineal es correcta.
+Revisan:
+- **El grafo:** 25 nodos, 40 aristas, conexo, grados por tipo de cruce (esquinas, orillas, interior) y diámetro 8.
+- **Dijkstra:** igual a BFS y a la distancia Manhattan en los 625 pares, simetría y orden de extracción.
+  También que con pesos distintos sí elige el camino más corto en metros, y que con varias fuentes cada
+  cruce toma la más cercana y un cruce suelto queda en ∞.
+- **El sistema difuso:**
+  - la proximidad y los bordes de las funciones de pertenencia;
+  - que las reglas cubran las 27 combinaciones una sola vez;
+  - que “baja o media” valga 1 − alta, y que alejarse de un servicio ya no suba Q en el caso que fallaba;
+  - el rango real de Q y los cortes entre niveles.
+- **Los escenarios:**
+  - A: valores de referencia de las calles 12, 19 y 4, y el top 5;
+  - B: las calles elegidas se recalculan aparte, y se revisan su flujo y sus valores;
+  - C: las distancias se comparan con la distancia Manhattan, y se revisan los valores de las calles 1 y 4;
+  - “Prueba tu caso”: empates y lugar 21.
+- **Los datos propios:**
+  - **los CSV de ejemplo dan exactamente la misma Q y el mismo orden que el escenario A**;
+  - se rechazan una calle con un nodo inexistente, una longitud negativa, un valor no numérico,
+    `Infinity` o `0x10`, una fila con más valores que columnas (coma decimal) y dos ids iguales (1 y 01);
+  - el lector acepta columnas desordenadas, punto y coma, saltos de Windows y BOM;
+  - una red desconectada se marca bien;
+  - la normalización lineal es correcta.
 
 ## Resultados principales (escenario A)
 
@@ -160,7 +174,12 @@ Top 5: calles 12 (88.2), 13 (87.8), 16 (87.3), 19 (81.4) y 3 (65.7).
 ## Limitaciones
 
 - Q nunca llega a 0 ni a 100: el rango real es de 12.9 a 88.6 (centroides de "baja" y "crítica").
-- Q no siempre sube cuando sube una entrada (en el escenario B las calles 12 y 13 bajan un poco).
+- Q no siempre sube cuando sube una entrada. Es propio del Mamdani clásico (Y = mínimo, agregación = máximo,
+  centroide). En “Prueba tu caso”:
+  - más flujo puede bajar Q hasta 5.4 puntos (severidad 7.5 a 2 cuadras: 77.0 con 500 veh/h y 71.6 con 650);
+  - más severidad o estar más cerca, hasta 3 puntos.
+
+  En el escenario B, las calles 12 y 13 bajan un poco.
 - En la red de 5×5 ninguna calle queda a más de 3 cuadras, así que la proximidad "baja" casi no se usa.
 - En la red de 5×5 todas las calles pesan 1, por eso Dijkstra da lo mismo que BFS (con datos propios no).
 - Los datos de los escenarios son sintéticos y la red es una cuadrícula perfecta.

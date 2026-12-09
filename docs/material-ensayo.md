@@ -43,7 +43,8 @@ predecesores forman un bosque de 3 árboles de caminos mínimos con 22 aristas.
 - Proximidad [0, 100]: baja (0,0,25,50), media (25,50,75), alta (50,75,100,100).
 - Prioridad [0, 100]: baja (0,0,15,35), media (20,40,60), alta (45,65,85), crítica (70,85,100,100).
 - 15 reglas que forman una partición de las 3³ = 27 combinaciones.
-- AND = mínimo, OR dentro de una variable = máximo, implicación = mínimo (recorte),
+- AND = mínimo, OR dentro de una variable = suma acotada min(1, Σμ) (“baja o media” = 1 − alta),
+  implicación = mínimo (recorte),
   agregación = máximo, centroide discreto en q = 0, 1, …, 100.
 - Nivel de prioridad = etiqueta de salida con mayor pertenencia en Q.
 
@@ -52,7 +53,7 @@ predecesores forman un bosque de 3 árboles de caminos mínimos con 22 aristas.
 
 ## 5. Pruebas
 
-24 pruebas automáticas (`js/pruebas.js`), todas correctas (captura `09-pruebas-automaticas.png`).
+34 pruebas automáticas (`js/pruebas.js`), todas correctas. La captura `09-pruebas-automaticas.png` es anterior: mostraba 24.
 Pruebas de sensibilidad con los escenarios:
 
 | Escenario | Cambio | Resultado |
@@ -102,9 +103,21 @@ desconectadas (con aviso); siempre se activa al menos una regla.
 
 **No funciona bien:**
 - Q sólo va de 12.9 a 88.6 (centroides de "baja" y "crítica"), no de 0 a 100.
-- Q no es monótona: subir una entrada puede bajar Q (hasta ~2 puntos). Ejemplo: calle 12 con
-  daño 8.7 y proximidad 100: Q = 88.6 con 500 veh/h, 87.0 con 650 y 88.6 con 800.
-  Causa: en la transición medio/alto ninguna etiqueta vale 1 y la regla crítica se recorta más abajo.
+- Q no es monótona: subir una entrada puede bajar Q. En la rejilla de “Prueba tu caso”:
+  - más flujo puede bajarla hasta 5.4 puntos (severidad 7.5 a 2 cuadras: 77.0 con 500 veh/h y 71.6 con 650,
+    de crítica a alta);
+  - más severidad, hasta 3.0 puntos;
+  - estar más cerca, hasta 3.0 puntos.
+
+  Ejemplo con datos: calle 12 con severidad 8.7 y proximidad 100: Q = 88.6 con 500 veh/h, 87.0 con 650 y
+  88.6 con 800.
+
+  Causa: con Y = mínimo y agregación = máximo, cuando la regla más fuerte se debilita, otra más débil con
+  otra salida mueve el centroide. Es propio del Mamdani clásico.
+
+  Antes también pasaba por usar el máximo en “proximidad baja o media”: en p = 37.5 valía sólo 0.5 y
+  alejarse de 4 a 5 cuadras subía Q de 25.6 a 30.2. Se corrigió con la suma acotada. Los casos en que
+  alejarse sube Q bajaron de 1,446 a 331, y ningún valor de los escenarios A, B y C cambió.
 - Con tres servicios ninguna calle queda a más de 3 cuadras (p ≥ 62.5): la etiqueta
   "proximidad baja" no se usa en los escenarios. Se podría normalizar con la distancia máxima real.
 - Pesos iguales a 1: Dijkstra da lo mismo que BFS. Con longitudes reales sí hace falta Dijkstra.
